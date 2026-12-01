@@ -9,6 +9,8 @@ from django.db.models import Q, Case, When, Value, IntegerField, Exists, OuterRe
 from django.utils import timezone
 from django.shortcuts import get_object_or_404
 from django.views.decorators.http import require_POST
+from django.contrib import messages
+from django.http import HttpResponseForbidden
 from .models import MaterialRelease, MaterialReleaseItem  # ✅ 출고 모델 import 확인
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
@@ -642,6 +644,8 @@ def release_list(request):
             grouped_data[key]["items_detail"][row_key]["subtotal"] += unit_price * item.quantity
 
         grouped_data[key]["orders"].append(order)
+        if order.origin_month:
+            grouped_data[key].setdefault("moved_from", set()).add(order.origin_month)
 
     for g in grouped_data.values():
         # items_detail을 견적서와 동일하게 정렬된 리스트로 변환
@@ -851,6 +855,42 @@ def set_payment_date(request, institution_id, order_month):
     if referer:
         return redirect(referer)
     return redirect("release_list")
+
+@login_required
+@require_POST
+def move_release_month(request, institution_id, order_month):
+    """관리자: (출강장소 + 주문년월) 출고 묶음의 청구월을 옮긴다.
+    주문일자·출고/입금/견적서 체크 상태는 그대로 두고 주문년월만 바꾸며, 원래 달은 origin_month에 남긴다."""
+    if not request.user.is_staff:
+        return HttpResponseForbidden("관리자만 변경할 수 있습니다.")
+    back = request.META.get("HTTP_REFERER") or reverse("release_list")
+    if request.POST.get("restore"):
+        moved = list(MaterialRelease.objects.filter(institution_id=institution_id, order_month=order_month).exclude(origin_month=""))
+        with transaction.atomic():
+            for r in moved:
+                MaterialRelease.objects.filter(pk=r.pk).update(order_month=r.origin_month, origin_month="")
+        messages.success(request, f"옮겨온 출고 {len(moved)}건을 원래 주문년월로 되돌렸습니다.")
+        teacher = moved[0].teacher_id if moved else ""
+        return redirect(f"{reverse('release_list')}?teacher={teacher}&institution={institution_id}")
+    target = (request.POST.get("target_month") or "").strip()
+    if not re.fullmatch(r"20\d{2}-(0[1-9]|1[0-2])", target) or target == order_month:
+        messages.error(request, "옮길 주문년월을 현재와 다른 달로 선택해 주세요.")
+        return redirect(back)
+
+    releases = list(MaterialRelease.objects.filter(institution_id=institution_id, order_month=order_month))
+    with transaction.atomic():
+        for r in releases:
+            origin = r.source_month
+            # update()를 써서 다른 필드는 건드리지 않는다
+            MaterialRelease.objects.filter(pk=r.pk).update(
+                order_month=target, origin_month="" if origin == target else origin)
+    if releases:
+        messages.success(request, f"{order_month} 출고 {len(releases)}건을 {target}(으)로 옮겼습니다.")
+    else:
+        messages.warning(request, "옮길 출고 내역이 없습니다.")
+    teacher = releases[0].teacher_id if releases else ""
+    return redirect(f"{reverse('release_list')}?teacher={teacher}&institution={institution_id}")
+
 
 @login_required
 def request_release_notification(request, institution_id, order_month):

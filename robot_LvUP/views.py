@@ -33,8 +33,8 @@ def find_levelup_release(institution, year_month, records=None):
     auto_release = (
         MaterialRelease.objects
         .filter(
+            MaterialRelease.source_month_q(year_month),
             institution=institution,
-            order_month=year_month,
             source_type=AUTO_RELEASE_SOURCE,
         )
         .prefetch_related("items")
@@ -55,7 +55,7 @@ def find_levelup_release(institution, year_month, records=None):
 
     candidate_releases = (
         MaterialRelease.objects
-        .filter(institution=institution, order_month=year_month)
+        .filter(MaterialRelease.source_month_q(year_month), institution=institution)
         .prefetch_related("items")
         .order_by("-created_at", "-id")
     )
@@ -75,7 +75,7 @@ def sync_levelup_shipment_status(release):
 
     records = RobotLevelUp.objects.filter(
         institution=release.institution,
-        year_month=release.order_month,
+        year_month=release.source_month,
     )
     if not records.exists():
         return
@@ -119,8 +119,8 @@ def sync_institution_shipment_status(institution):
 
     releases = list(
         MaterialRelease.objects.filter(
+            MaterialRelease.source_month_q(*months),
             institution=institution,
-            order_month__in=months,
         ).prefetch_related("items").order_by("-created_at", "-id")
     )
 
@@ -132,7 +132,7 @@ def sync_institution_shipment_status(institution):
         auto_release = next(
             (
                 release for release in releases
-                if release.order_month == year_month and release.source_type == AUTO_RELEASE_SOURCE
+                if release.source_month == year_month and release.source_type == AUTO_RELEASE_SOURCE
             ),
             None,
         )
@@ -141,7 +141,7 @@ def sync_institution_shipment_status(institution):
             continue
 
         for release in releases:
-            if release.order_month != year_month:
+            if release.source_month != year_month:
                 continue
             release_summary = {}
             for item in release.items.all():

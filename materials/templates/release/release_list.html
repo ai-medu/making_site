@@ -742,10 +742,27 @@
                 <span class="release-group-program"> · {{ group.institution.program }}</span>
               {% endif %}
               {% if group.is_new %}<span class="release-new-badge">NEW</span>{% endif %}
+              {% for m in group.moved_from %}<span class="badge text-bg-warning ms-1">{{ m }}분 포함</span>{% endfor %}
             </div>
             <div class="release-group-meta mt-1">강사 {{ group.teacher.first_name }} · 총 {{ group.total_qty }}개 · {{ group.total_price|intcomma }}원</div>
           </div>
           <div class="d-flex flex-wrap gap-2 align-items-center">
+            {% if user.is_staff %}
+              <form method="post" action="{% url 'move_release_month' group.institution.id group.order_month %}" class="d-flex align-items-center gap-1 m-0"
+                    onsubmit="return confirm('{{ group.order_month }} 출고 전체를 ' + this.target_month.value + ' 주문년월로 옮길까요?\n주문일자와 체크한 내용은 그대로 유지됩니다.');">
+                {% csrf_token %}
+                <input type="month" name="target_month" class="form-control form-control-sm" style="width:150px" required aria-label="옮길 주문년월">
+                <button type="submit" class="btn btn-sm btn-outline-secondary text-nowrap"><i class="bi bi-calendar-arrow-down"></i> 월 변경</button>
+              </form>
+              {% if group.moved_from %}
+                <form method="post" action="{% url 'move_release_month' group.institution.id group.order_month %}" class="m-0"
+                      onsubmit="return confirm('다른 달에서 옮겨온 출고를 원래 주문년월로 되돌릴까요?');">
+                  {% csrf_token %}
+                  <input type="hidden" name="restore" value="1">
+                  <button type="submit" class="btn btn-sm btn-outline-warning text-nowrap"><i class="bi bi-arrow-counterclockwise"></i> 원래대로</button>
+                </form>
+              {% endif %}
+            {% endif %}
             {% if group.payment_status == 'paid' %}
               <span class="badge bg-success-subtle text-success border release-badge-soft">수금완료</span>
             {% else %}

@@ -138,6 +138,9 @@ class MaterialRelease(models.Model):
     # ✅ 출고에는 주문년월 유지해야 함
     order_month = models.CharField(max_length=7, verbose_name="주문 년월", null=True, blank=True, default="2025-08")
 
+    # 관리자가 청구월을 옮긴 경우의 원래 주문년월 (옮기지 않았으면 빈 값)
+    origin_month = models.CharField("원래 주문년월", max_length=7, blank=True, default="")
+
     release_date = models.DateField(auto_now_add=True)
     expected_date = models.DateField("출고 예정일", null=True, blank=True)
     created_at = models.DateTimeField(default=timezone.now)
@@ -193,6 +196,15 @@ class MaterialRelease(models.Model):
         default=False,
         verbose_name="출고 요청 알림 발송 여부"
     )
+
+    @property
+    def source_month(self):
+        """단계업 기록과 연결되는 주문년월 (월을 옮겼어도 원래 달)"""
+        return self.origin_month or self.order_month
+
+    @staticmethod
+    def source_month_q(*months):
+        return models.Q(origin_month__in=months) | models.Q(origin_month="", order_month__in=months)
 
     def __str__(self):
         return f"{self.teacher.first_name} - {self.release_date} 출고"
