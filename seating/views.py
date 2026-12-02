@@ -307,6 +307,8 @@ def assign_random_seats(request, institution_id, division_id):
     with transaction.atomic():
         # 이 부서의 기존 배정만 지우고, 다른 부서(1부/2부/3부)가 쓰던 배정은 그대로 둔다
         SeatAssignment.objects.filter(seat__group__layout=layout, division=division).delete()
+        # 부서를 옮기는 등으로 다른 부서·학교에 남은 옛 배정이 있으면 학생당 1건 제약에 걸리므로 함께 정리
+        SeatAssignment.objects.filter(student__in=ordered_students).delete()
         SeatAssignment.objects.bulk_create([
             SeatAssignment(seat=seat, division=division, student=student)
             for seat, student in zip(all_seats, ordered_students)
@@ -377,7 +379,7 @@ def assign_single_seat(request):
 
     with transaction.atomic():
         # 이 학생이 같은 부서의 다른 좌석에 이미 배정되어 있으면 그 자리를 비우고 옮긴다
-        SeatAssignment.objects.filter(division=division, student=student).delete()
+        SeatAssignment.objects.filter(student=student).delete()
         SeatAssignment.objects.create(seat=seat, division=division, student=student)
 
     return JsonResponse({
