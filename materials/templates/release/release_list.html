@@ -564,9 +564,14 @@
           </div>
           <div class="release-page-subtitle">기관별 출고 현황, 수금 상태, 견적서 발행 흐름을 한 번에 관리합니다.</div>
         </div>
-        <a href="{% url 'create_release' %}?{{ request.GET.urlencode }}" class="btn btn-primary px-3 d-md-none">
-          <i class="bi bi-plus-lg"></i> 새 출고
-        </a>
+        <div class="d-flex gap-2 d-md-none">
+          <a href="{% url 'create_release' %}?{{ request.GET.urlencode }}" class="btn btn-primary px-3">
+            <i class="bi bi-plus-lg"></i> 새 출고
+          </a>
+          <button type="button" class="btn btn-outline-primary px-3 js-clone-release" data-create-url="{% url 'create_release' %}">
+            <i class="bi bi-copy"></i> 복제출고
+          </button>
+        </div>
       </div>
 
       <!-- 새 출고 + 검색 필터 -->
@@ -587,6 +592,9 @@
             <a href="{% url 'create_release' %}?{{ request.GET.urlencode }}" class="btn btn-primary px-3">
               <i class="bi bi-plus-lg"></i> 새 출고
             </a>
+            <button type="button" class="btn btn-outline-primary px-3 js-clone-release" data-create-url="{% url 'create_release' %}">
+              <i class="bi bi-copy"></i> 복제출고
+            </button>
             <a href="?teacher={{ selected_teacher_id|default_if_none:'' }}&institution={{ selected_institution_id|default_if_none:'' }}&order_month={{ selected_order_month|default_if_none:'' }}&unpaid={% if unpaid_filter == 'unpaid' %}{% else %}unpaid{% endif %}"
                class="btn px-3 release-unpaid-toggle {% if unpaid_filter == 'unpaid' %}btn-danger{% else %}btn-outline-danger{% endif %}">
               미결제 {{ unpaid_group_count }}
@@ -731,12 +739,28 @@
     </div>
   </div>
   
+  <script>
+    // 복제출고: 체크한 묶음 하나의 품목을 채운 새 출고 화면으로 이동
+    document.addEventListener('click', function (e) {
+      const button = e.target.closest('.js-clone-release');
+      if (!button) return;
+      const checked = document.querySelectorAll('.js-clone-check:checked');
+      if (checked.length === 0) { alert('복제할 출고 묶음을 먼저 체크해 주세요.'); return; }
+      if (checked.length > 1) { alert('복제출고는 한 번에 하나의 묶음만 체크해 주세요.'); return; }
+      const params = new URLSearchParams(window.location.search);
+      params.set('clone_institution', checked[0].dataset.institution);
+      params.set('clone_month', checked[0].dataset.month);
+      window.location.href = button.dataset.createUrl + '?' + params.toString();
+    });
+  </script>
+
   {% for group in grouped_list %}
     <div class="card mb-4 release-group-card">
       <div class="card-header release-group-header">
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
           <div>
             <div class="release-group-title">
+              <input type="checkbox" class="form-check-input js-clone-check border-2 border-secondary me-1" data-institution="{{ group.institution.id }}" data-month="{{ group.order_month }}" aria-label="{{ group.order_month }} 복제할 출고 선택" title="복제출고할 묶음 선택">
               {{ group.order_month }} · {% if group.institution.school %}{{ group.institution.school.name }}{% else %}{{ group.institution.name }}{% endif %}
               {% if group.institution.program %}
                 <span class="release-group-program"> · {{ group.institution.program }}</span>

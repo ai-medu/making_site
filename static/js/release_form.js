@@ -232,6 +232,12 @@ document.addEventListener("DOMContentLoaded", function () {
     const priceInput = document.querySelector(`input[name="unit_price_${rowIndex}"]`);
     const stockSpan = document.querySelector(`.stock-display-${rowIndex}`);
 
+    // 이미 채워진 행(복제출고 등)은 센터재고 표시
+    if (stockSpan && matList && matHidden && matHidden.value) {
+      const selected = matList.querySelector(`li[data-id="${matHidden.value}"]`);
+      if (selected) stockSpan.textContent = selected.getAttribute("data-stock") || "-";
+    }
+
     // 거래처 자동완성
     setupAutocomplete(vendorInput, vendorList, vendorHidden, function (li) {
       // 거래처 선택 시 교구재 리스트를 해당 거래처로 필터

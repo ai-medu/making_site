@@ -300,6 +300,44 @@ def _legacy_create_release_old(request):
 
 
 
+def _clone_source_items(request):
+    """복제출고 원본: clone_institution + clone_month 묶음의 출고 품목 (강사는 본인 것만)"""
+    institution_id = request.GET.get("clone_institution", "")
+    month = request.GET.get("clone_month", "")
+    if not (institution_id.isdigit() and month):
+        return []
+    items = MaterialReleaseItem.objects.filter(
+        release__institution_id=int(institution_id),
+        release__order_month=month,
+        quantity__gt=0,
+    )
+    if not request.user.is_staff:
+        items = items.filter(release__teacher=request.user)
+    return list(
+        items.select_related("release__institution__school", "release__teacher", "material")
+        .order_by("release__created_at", "release_id", "pk")
+    )
+
+
+def _clone_rows(items):
+    """같은 교구·납품가·출고방법은 한 줄로 합쳐 새 출고 화면의 입력 행으로 만든다."""
+    rows = {}
+    for item in items:
+        key = (item.material_id, item.unit_price, item.release_method, item.included, item.group_name)
+        if key not in rows:
+            rows[key] = {
+                "index": len(rows) + 1,
+                "vendor": str(item.vendor_id),
+                "material": str(item.material_id),
+                "unit_price": str(item.unit_price),
+                "quantity": 0,
+                "release_method": item.release_method,
+                "clone_item": item.pk,
+            }
+        rows[key]["quantity"] += item.quantity
+    return list(rows.values())
+
+
 @login_required
 def create_release(request):
     selected_teacher_id = request.GET.get("teacher")
@@ -334,8 +372,32 @@ def create_release(request):
                 "unit_price": request.POST.get(f"unit_price_{i}", ""),
                 "quantity": request.POST.get(f"quantity_{i}", ""),
                 "release_method": request.POST.get(f"release_method_{i}", "택배"),
+                "clone_item": request.POST.get(f"clone_item_{i}", ""),
             }
         )
+
+    clone_items = _clone_source_items(request)
+    clone_info = None
+    form_data = request.POST if request.method == "POST" else {}
+    if clone_items:
+        source = clone_items[-1].release
+        today = timezone.localdate()
+        current_month = today.strftime("%Y-%m")
+        clone_info = {
+            "month": source.order_month,
+            "institution": source.institution.school.name if source.institution.school else source.institution.name,
+            "total_qty": sum(item.quantity for item in clone_items),
+            "current_month": current_month,
+            "existing_qty": MaterialReleaseItem.objects.filter(
+                release__institution=source.institution, release__order_month=current_month
+            ).aggregate(s=Sum("quantity"))["s"] or 0,
+        }
+        if request.method != "POST":
+            rows_data = _clone_rows(clone_items)
+            row_count = len(rows_data)
+            selected_teacher_id = str(source.teacher_id)
+            selected_institution_id = str(source.institution_id)
+            form_data = {"order_year": today.year, "order_month": today.month}
 
     base_context = {
         "vendor_types": vendor_types,
@@ -345,7 +407,8 @@ def create_release(request):
         "teachers": teachers,
         "center_teachers": center_teachers,
         "institutions": institutions,
-        "form_data": request.POST if request.method == "POST" else {},
+        "form_data": form_data,
+        "clone_info": clone_info,
         "row_count": row_count,
         "rows_data": rows_data,
         "selected_teacher_id": selected_teacher_id,
@@ -400,6 +463,7 @@ def create_release(request):
         any_saved = False
         item_summary_map = defaultdict(int)
         total_quantity = 0
+        clone_by_pk = {str(item.pk): item for item in clone_items}
 
         for i in range(1, row_count + 1):
             material_id = request.POST.get(f"material_{i}")
@@ -415,6 +479,12 @@ def create_release(request):
                         material.vendor.vendor_type.name if material.vendor and material.vendor.vendor_type else "",
                     )
                     quantity_value = int(quantity)
+                    # 복제출고: 교구를 바꾸지 않은 줄은 원본의 견적 포함 여부·품명을 그대로 사용
+                    extra = {}
+                    source_item = clone_by_pk.get(request.POST.get(f"clone_item_{i}", ""))
+                    if source_item and source_item.material_id == material.id:
+                        extra["included"] = source_item.included
+                        group_name = source_item.group_name or group_name
                     MaterialReleaseItem.objects.create(
                         release=release,
                         vendor=material.vendor,
@@ -423,6 +493,7 @@ def create_release(request):
                         quantity=quantity_value,
                         release_method=item_release_method,
                         group_name=group_name,
+                        **extra,
                     )
                     any_saved = True
                     item_summary_map[material.name] += quantity_value
@@ -441,7 +512,12 @@ def create_release(request):
         # 새출고 시에는 알림 발송을 생략합니다.
         messages.success(request, "새 교구출고 등록이 완료되었습니다.")
 
-        query_string = request.GET.urlencode()
+        params = request.GET.copy()
+        if clone_info:
+            # 새로 만든 달이 목록에 보이도록 복제 정보와 월·미결제 필터는 제거
+            for key in ("clone_institution", "clone_month", "order_month", "order_month_desktop", "order_month_mobile", "unpaid"):
+                params.pop(key, None)
+        query_string = params.urlencode()
         url = reverse("release_list")
         if query_string:
             url += f"?{query_string}"

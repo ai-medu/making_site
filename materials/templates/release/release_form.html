@@ -97,6 +97,18 @@
   <div class="card p-4 shadow-sm">
     <h3 class="text-center mb-4">교구재 출고 등록</h3>
 
+    {% if clone_info %}
+      <div class="alert alert-info">
+        <strong>복제출고</strong> · {{ clone_info.institution }} {{ clone_info.month }} 출고 {{ clone_info.total_qty }}개를 불러왔습니다.
+        주문 년월과 품목을 확인한 뒤 <strong>출고등록</strong>을 눌러야 저장됩니다. 빼려는 품목은 수량을 0으로 바꾸세요.
+      </div>
+      {% if clone_info.existing_qty %}
+        <div class="alert alert-warning">
+          이 출강 장소에는 {{ clone_info.current_month }} 출고가 이미 {{ clone_info.existing_qty }}개 있습니다. 중복 등록이 아닌지 확인해 주세요.
+        </div>
+      {% endif %}
+    {% endif %}
+
     {% if error %}
       <div class="alert alert-danger text-center">{{ error }}</div>
     {% endif %}
@@ -244,6 +256,7 @@
                     <li class="empty" style="display:none;">검색 결과 없음</li>
                   </ul>
                   <input type="hidden" name="material_{{ row.index }}" class="material-hidden" data-row="{{ row.index }}" value="{{ row.material }}">
+                  <input type="hidden" name="clone_item_{{ row.index }}" value="{{ row.clone_item|default:'' }}">
                 </div>
               </td>
 
