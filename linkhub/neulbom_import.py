@@ -31,7 +31,7 @@ def _clean(item, today):
     title = text("title", 300)
     region = text("region", 100)
     period = text("post_date", 50)
-    if not (re.fullmatch(r"[0-9A-Za-z]{16,50}", mng_no) and title and "광주" in region):
+    if not (re.fullmatch(r"[0-9A-Za-z]{16,50}", mng_no) and title and ("(광주)" in region or "(전남)" in region)):
         return None
     try:
         end_date = datetime.strptime(period.split("~")[1].strip(), "%Y-%m-%d").date()
@@ -64,7 +64,7 @@ def _clean(item, today):
 def _save(request):
     try:
         items = json.loads(request.body)["posts"]
-        assert isinstance(items, list) and len(items) <= 500
+        assert isinstance(items, list) and len(items) <= 3000
     except Exception:
         return JsonResponse({"ok": False, "error": "받은 자료의 형식이 올바르지 않습니다."}, status=400)
 
@@ -76,6 +76,7 @@ def _save(request):
     CollectedPost.objects.filter(source=source, is_new=True, collected_at__date__lt=today).update(is_new=False)
 
     created_count = updated_count = skipped = 0
+    saved = {"gwangju": 0, "jeonnam": 0}
     for item in items:
         cleaned = _clean(item, today)
         if not cleaned:
@@ -83,12 +84,13 @@ def _save(request):
             continue
         mng_no, defaults = cleaned
         _, created = CollectedPost.objects.update_or_create(source=source, mng_no=mng_no, defaults=defaults)
+        saved["jeonnam" if "(전남)" in defaults["region"] else "gwangju"] += 1
         if created:
             created_count += 1
         else:
             updated_count += 1
 
-    return JsonResponse({"ok": True, "created": created_count, "updated": updated_count, "skipped": skipped})
+    return JsonResponse({"ok": True, "created": created_count, "updated": updated_count, "skipped": skipped, **saved})
 
 
 def neulbom_import(request):

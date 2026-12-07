@@ -2,7 +2,7 @@
 
 {% block content %}
 <div class="container py-4" style="max-width: 720px;">
-  <h4 class="fw-bold mb-3">늘봄허브 광주 공고 가져오기</h4>
+  <h4 class="fw-bold mb-3">늘봄허브 광주·전남 공고 가져오기</h4>
 
   {% if not user.is_staff %}
     <div class="alert alert-warning">
@@ -33,7 +33,8 @@
       </div>
     </div>
 
-    <a href="{% url 'linkhub:post_hub' %}?area=gwangju" class="btn btn-outline-primary">광주 모집공고 보기</a>
+    <a href="{% url 'linkhub:post_hub' %}?area=gwangju" class="btn btn-outline-primary">광주 공고 보기</a>
+    <a href="{% url 'linkhub:post_hub' %}?area=hub_jeonnam" class="btn btn-outline-primary">전남 공고 보기</a>
 
     {{ collector_js|json_script:"collectorSource" }}
     <script>
@@ -72,7 +73,9 @@
             });
             const data = await res.json();
             if (!data.ok) throw new Error(data.error);
-            show('success', '등록 완료: 새 공고 ' + data.created + '건, 갱신 ' + data.updated + '건, 제외 ' + data.skipped + '건 (제외: 첨부파일 없음·마감)');
+            let message = '등록 완료: 광주 ' + data.gwangju + '건, 전남 ' + data.jeonnam + '건 (새 공고 ' + data.created + '건, 갱신 ' + data.updated + '건, 첨부파일 없음·마감으로 제외 ' + data.skipped + '건)';
+            if (e.data.version !== 2) message += ' · 북마크가 예전 버전이라 전남은 빠졌습니다. 북마크를 지우고 아래 파란 버튼을 다시 끌어다 놓으세요.';
+            show(e.data.version === 2 ? 'success' : 'warning', message);
           } catch (error) {
             show('danger', '등록 실패: ' + error.message);
           } finally {

@@ -73,6 +73,8 @@ from django.db import models
 
 # 광주 공고 지역명: 예전 "광주광역시 …", 통합 후 "전남광주통합특별시(광주) …"
 GWANGJU_REGION_Q = models.Q(region__startswith="광주") | models.Q(region__contains="(광주)")
+# 늘봄허브 전남 공고 "전남광주통합특별시(전남) …" (교육지원청 수집분은 지역명이 "전라남도")
+HUB_JEONNAM_REGION_Q = models.Q(region__contains="(전남)")
 
 
 class CollectedPost(models.Model):

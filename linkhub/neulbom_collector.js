@@ -1,4 +1,4 @@
-/* 늘봄허브에 로그인한 화면에서 즐겨찾기로 실행: 광주 모집공고를 읽어 우리 사이트로 보냄 (읽기만 함) */
+/* 늘봄허브에 로그인한 화면에서 즐겨찾기로 실행: 광주·전남 모집공고를 읽어 우리 사이트로 보냄 (읽기만 함) */
 (async () => {
   const OUR = '__ORIGIN__';
   const HUB = 'https://neulbomhub.kosac.re.kr';
@@ -11,7 +11,7 @@
   let result = null;
   let win = null;
   const send = () => {
-    if (ready && result) win.postMessage({ type: 'neulbom-posts', posts: result }, OUR);
+    if (ready && result) win.postMessage({ type: 'neulbom-posts', version: 2, posts: result }, OUR);
   };
   if (window.__neulbomHandler) window.removeEventListener('message', window.__neulbomHandler);
   window.__neulbomHandler = (e) => {
@@ -53,41 +53,44 @@
     if (!form) throw new Error('공고 목록 화면 구조가 바뀌었습니다.');
 
     const found = new Map();
-    let closedPages = 0;
-    for (let page = 1; page <= 30 && closedPages < 2; page++) {
-      const params = new URLSearchParams(new FormData(form));
-      params.set('list_oper_rgn_lclsf_cd', 'R0500'); /* 광주 */
-      params.set('list_oper_rgn_mclsf_cd', '');
-      params.set('miv_pageNo', page);
-      params.set('miv_pageSize', '10');
-      const doc = await load('/prrg/papr/papr/paprListPgng.do', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-Requested-With': 'XMLHttpRequest' },
-        body: params.toString(),
-      });
-      const rows = doc.querySelectorAll('div.boardlist table tbody tr');
-      if (!rows.length) break;
-      let open = 0;
-      rows.forEach((row) => {
-        const cells = row.querySelectorAll('td.flex');
-        const link = row.querySelector('td.title_box .title a');
-        if (cells.length < 4 || !link) return;
-        const id = (link.getAttribute('onclick') || '').match(/paprDetail\('E',\s*'([^']+)'\)/);
-        const period = cellText(cells[3]).replace(/\s/g, '');
-        const end = period.split('~')[1];
-        if (!id || !end || end < today) return;
-        open++;
-        found.set(id[1], {
-          mng_no: id[1],
-          title: link.textContent.trim(),
-          region: cellText(cells[0]),
-          school_name: cellText(cells[1]),
-          post_date: period,
-          status: cellText(cells[cells.length - 1]),
+    for (const [code, name] of [['R0500', '광주'], ['R1300', '전남']]) {
+      let closedPages = 0;
+      for (let page = 1; page <= 60 && closedPages < 2; page++) {
+        show(name + ' 공고 목록을 읽는 중… ' + page + '쪽');
+        const params = new URLSearchParams(new FormData(form));
+        params.set('list_oper_rgn_lclsf_cd', code);
+        params.set('list_oper_rgn_mclsf_cd', '');
+        params.set('miv_pageNo', page);
+        params.set('miv_pageSize', '10');
+        const doc = await load('/prrg/papr/papr/paprListPgng.do', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-Requested-With': 'XMLHttpRequest' },
+          body: params.toString(),
         });
-      });
-      closedPages = open ? 0 : closedPages + 1;
-      await sleep(200);
+        const rows = doc.querySelectorAll('div.boardlist table tbody tr');
+        if (!rows.length) break;
+        let open = 0;
+        rows.forEach((row) => {
+          const cells = row.querySelectorAll('td.flex');
+          const link = row.querySelector('td.title_box .title a');
+          if (cells.length < 4 || !link) return;
+          const id = (link.getAttribute('onclick') || '').match(/paprDetail\('E',\s*'([^']+)'\)/);
+          const period = cellText(cells[3]).replace(/\s/g, '');
+          const end = period.split('~')[1];
+          if (!id || !end || end < today) return;
+          open++;
+          found.set(id[1], {
+            mng_no: id[1],
+            title: link.textContent.trim(),
+            region: cellText(cells[0]),
+            school_name: cellText(cells[1]),
+            post_date: period,
+            status: cellText(cells[cells.length - 1]),
+          });
+        });
+        closedPages = open ? 0 : closedPages + 1;
+        await sleep(200);
+      }
     }
 
     const posts = Array.from(found.values());

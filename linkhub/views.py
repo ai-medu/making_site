@@ -4,7 +4,7 @@ import json
 from django.shortcuts import render
 from django.urls import reverse
 
-from .models import CollectedPost, LinkhubConfig, post_is_expired, GWANGJU_REGION_Q
+from .models import CollectedPost, LinkhubConfig, post_is_expired, GWANGJU_REGION_Q, HUB_JEONNAM_REGION_Q
 from django.contrib.admin.views.decorators import staff_member_required
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib import messages
@@ -105,15 +105,18 @@ def post_hub(request):
     # ===============================
     # 🔥 지역 페이지 분기
     # ===============================
+    # gwangju / hub_jeonnam: 늘봄허브공고,  jeonnam: 모집공고-전남(교육지원청)
     area = request.GET.get("area", "gwangju")
 
-    if area == "gwangju":
-        qs = qs.filter(GWANGJU_REGION_Q)
-        enable_department = True
-    elif area == "jeonnam":
+    if area == "jeonnam":
         qs = qs.filter(region__icontains="전라남도")
         enable_department = False
+    elif area == "hub_jeonnam":
+        qs = qs.filter(HUB_JEONNAM_REGION_Q)
+        enable_department = True
     else:
+        area = "gwangju"
+        qs = qs.filter(GWANGJU_REGION_Q)
         enable_department = True
 
     # ===============================
@@ -142,6 +145,8 @@ def post_hub(request):
         # 상태 / 접수기간
         p.auto_status = p.get_auto_status()
         _decorate_period(p, today)
+        found = re.search(r"\((광주|전남)\)\s*(.*)", p.region or "")
+        p.region_short = f"{found.group(1)} {found.group(2)}".strip() if found else p.region
 
         p.source_badge_class = SOURCE_COLOR_MAP.get(
             p.source.name,
@@ -354,6 +359,9 @@ def collectedpost_delete_all(request):
     if area == "jeonnam":
         qs = CollectedPost.objects.filter(region__icontains="전라남도")
         area_label = "전남"
+    elif area == "hub_jeonnam":
+        qs = CollectedPost.objects.filter(HUB_JEONNAM_REGION_Q)
+        area_label = "늘봄허브 전남"
     else:
         qs = CollectedPost.objects.filter(GWANGJU_REGION_Q)
         area_label = "광주"
