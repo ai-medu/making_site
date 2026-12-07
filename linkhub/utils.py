@@ -1,4 +1,5 @@
 import re
+from django.utils.html import escape
 from django.utils.safestring import mark_safe
 from .constants import DEPARTMENT_KEYWORD_MAP, DEPARTMENT_COLORS, WEEKDAY_COLORS
 
@@ -22,9 +23,9 @@ def highlight_department(title, department, keyword_map, color_map):
     """
 
     if not title:
-        return title
+        return ""
 
-    highlighted = title
+    highlighted = str(escape(title))
 
     # 🔹 강조 대상 부서 결정
     if department and department in keyword_map:
@@ -77,7 +78,7 @@ def render_weekday_badges(weekday_str):
     for d in days:
         color = WEEKDAY_COLORS.get(d, "secondary")
         html.append(
-            f'<span class="badge bg-{color} me-1">{d}</span>'
+            f'<span class="hub-day hub-day-{color}">{escape(d)}</span>'
         )
 
     return " ".join(html)

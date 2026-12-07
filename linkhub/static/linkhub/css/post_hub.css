@@ -1,36 +1,89 @@
-/* 테이블 전체 */
-.table.align-middle td {
-    vertical-align: middle;
-}
+/* ===== 모집 / 공지 통합 보기 ===== */
+.hub { max-width: 960px; }
 
-/* 요일 영역 */
-.weekday-cell {
-    white-space: nowrap;
-}
+/* 상단 */
+.hub-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .75rem; margin-bottom: 1rem; }
+.hub-title { font-size: 1.35rem; font-weight: 800; margin: 0; color: #0f172a; }
+.hub-sub { font-size: .82rem; color: #64748b; margin-top: .2rem; }
+.hub-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.hub-actions .btn { border-radius: 10px; font-weight: 600; }
 
-.weekday-badges .badge {
-    min-width: 32px;
-    text-align: center;
-    font-size: 0.85rem;
-}
+.hub-tabs { display: inline-flex; background: #e9eef5; border-radius: 12px; padding: 4px; margin-bottom: .9rem; }
+.hub-tabs a { padding: .4rem 1.4rem; border-radius: 9px; color: #475569; text-decoration: none; font-weight: 700; font-size: .92rem; }
+.hub-tabs a.active { background: #fff; color: #0f172a; box-shadow: 0 1px 4px rgba(15, 23, 42, .12); }
 
-/* 버튼 통일 */
-.file-btn,
-.link-btn {
-    min-width: 80px;
-}
+/* 필터 */
+.hub-filter { background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; padding: .85rem; margin-bottom: 1rem; }
+.hub-filter-row { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.hub-filter-row + .hub-filter-row { margin-top: .65rem; }
+.hub-search { flex: 1 1 200px; }
+.hub-source { flex: 0 1 220px; }
+.hub-filter .dept-label { display: inline-block; padding: .3rem .85rem; border-width: 1px; font-size: .82rem; }
+.hub-chip { cursor: pointer; margin: 0; }
+.hub-chip input { display: none; }
+.hub-chip span { display: inline-block; padding: .3rem .85rem; border: 1px solid #cbd5e1; border-radius: 20px; font-size: .82rem; font-weight: 600; color: #475569; }
+.hub-chip input:checked + span { background: #334155; border-color: #334155; color: #fff; }
 
-/* 제목 줄 간격 */
-.table td:first-child {
-    line-height: 1.4;
-}
+.hub-summary { display: flex; justify-content: space-between; align-items: center; margin: 0 .25rem .6rem; font-size: .85rem; color: #64748b; }
+.hub-summary strong { color: #0f172a; }
 
-.badge.bg-purple {
-    background-color: #6f42c1 !important;
-    color: #fff !important;
-}
+/* 학교 카드 */
+.hub-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; margin-bottom: .8rem; overflow: hidden; box-shadow: 0 1px 3px rgba(15, 23, 42, .05); }
+.hub-school { display: flex; align-items: center; gap: .75rem; padding: .8rem 1rem; cursor: pointer; width: 100%; background: #f8fafc; border: 0; text-align: left; }
+.hub-school-main { flex: 1; min-width: 0; }
+.hub-school-name { font-size: 1.05rem; font-weight: 800; color: #0f172a; display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; }
+.hub-meta { font-size: .8rem; color: #64748b; margin-top: .15rem; display: flex; flex-wrap: wrap; gap: .1rem .7rem; }
+.hub-count { font-size: .8rem; font-weight: 700; color: #475569; white-space: nowrap; }
+.hub-school .bi-chevron-down { color: #94a3b8; transition: transform .15s; }
+.hub-card.is-closed .bi-chevron-down { transform: rotate(-90deg); }
+.hub-card.is-closed .hub-posts { display: none; }
 
-.badge.bg-orange {
-    background-color: #fd7e14 !important; /* Bootstrap orange 계열 */
-    color: #fff !important;
+/* 상태 */
+.hub-status { display: inline-block; padding: .12rem .55rem; border-radius: 6px; font-size: .74rem; font-weight: 700; white-space: nowrap; }
+.hub-status-open { background: #dcfce7; color: #15803d; }
+.hub-status-urgent { background: #fee2e2; color: #b91c1c; }
+.hub-status-soon { background: #e0f2fe; color: #0369a1; }
+.hub-status-closed { background: #f1f5f9; color: #64748b; }
+.hub-dday { font-weight: 700; color: #334155; }
+.hub-new { font-size: .65rem; font-weight: 800; color: #fff; background: #ef4444; border-radius: 4px; padding: .08rem .35rem; vertical-align: middle; }
+
+/* 공고 한 줄 */
+.hub-post { display: flex; align-items: center; gap: .75rem; padding: .75rem 1rem; border-top: 1px solid #f1f5f9; }
+.hub-post:hover { background: #fafcff; }
+.hub-post .form-check-input { flex-shrink: 0; margin: 0; }
+.hub-post-main { flex: 1; min-width: 0; }
+.hub-post-title { font-size: .94rem; color: #1e293b; line-height: 1.55; word-break: keep-all; overflow-wrap: anywhere; }
+.hub-post-info { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .6rem; margin-top: .3rem; font-size: .78rem; color: #64748b; }
+.hub-post-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .35rem; flex-shrink: 0; }
+.hub-post-actions .btn { border-radius: 8px; font-size: .8rem; white-space: nowrap; }
+
+/* 요일 */
+.hub-days { display: inline-flex; gap: .2rem; }
+.hub-day { display: inline-block; width: 1.6rem; line-height: 1.6rem; text-align: center; border-radius: 50%; font-size: .75rem; font-weight: 700; background: #f1f5f9; color: #475569; }
+.hub-day-primary { background: #dbeafe; color: #1d4ed8; }
+.hub-day-success { background: #dcfce7; color: #15803d; }
+.hub-day-warning { background: #fef3c7; color: #b45309; }
+.hub-day-info { background: #cffafe; color: #0e7490; }
+.hub-day-danger { background: #fee2e2; color: #b91c1c; }
+
+/* 제목 안 과목 강조는 글자 흐름을 깨지 않는 연한 형광 표시로 */
+.hub .dept-badge { display: inline; padding: .05rem .2rem; margin: 0; border-radius: 4px; font-size: inherit; font-weight: 700; vertical-align: baseline; }
+.hub .dept-badge.bg-primary { background: #dbeafe !important; color: #1d4ed8 !important; }
+.hub .dept-badge.bg-success { background: #dcfce7 !important; color: #15803d !important; }
+.hub .dept-badge.bg-warning { background: #fef3c7 !important; color: #92400e !important; }
+.hub .dept-badge.bg-info { background: #cffafe !important; color: #0e7490 !important; }
+.hub .dept-badge.bg-danger { background: #fee2e2 !important; color: #b91c1c !important; }
+.hub .dept-badge.bg-dark { background: #e2e8f0 !important; color: #0f172a !important; }
+
+.hub-empty { text-align: center; color: #94a3b8; padding: 3rem 1rem; background: #fff; border: 1px dashed #cbd5e1; border-radius: 14px; }
+
+.badge.bg-purple { background-color: #6f42c1 !important; color: #fff !important; }
+.badge.bg-orange { background-color: #fd7e14 !important; color: #fff !important; }
+
+@media (max-width: 575.98px) {
+  .hub-actions { width: 100%; }
+  .hub-actions > .hub-primary { flex: 1; }
+  .hub-post { flex-wrap: wrap; align-items: flex-start; gap: .5rem; padding: .75rem .8rem; }
+  .hub-post-main { flex: 1 1 calc(100% - 2.5rem); }
+  .hub-post-actions { width: 100%; }
 }

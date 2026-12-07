@@ -1,8 +1,8 @@
 from django.core.management.base import BaseCommand
-from datetime import date, timedelta
+from datetime import date
 import re
 
-from linkhub.models import CollectedPost, NeulbomConfig, SourceSite, LinkhubConfig, post_is_expired
+from linkhub.models import CollectedPost, SourceSite, LinkhubConfig, post_is_expired
 from linkhub.services import collect_posts
 
 
@@ -11,22 +11,11 @@ class Command(BaseCommand):
 
     def handle(self, *args, **kwargs):
         today = date.today()
-        yesterday = today - timedelta(days=1)
 
         # 설정 로드
         lconfig = LinkhubConfig.get()
         expire_deadline_days = lconfig.expire_deadline_days
         expire_no_deadline_days = lconfig.expire_no_deadline_days
-
-        # 1. 수집 기준일을 어제로 자동 설정
-        config, _ = NeulbomConfig.objects.get_or_create(
-            pk=1,
-            defaults={"cutoff_date": yesterday},
-        )
-        if config.cutoff_date != yesterday:
-            config.cutoff_date = yesterday
-            config.save(update_fields=["cutoff_date"])
-        self.stdout.write(f"[linkhub] 수집 기준일: {yesterday}")
 
         # 2. 기존 NEW 플래그 초기화
         CollectedPost.objects.filter(is_new=True).update(is_new=False)

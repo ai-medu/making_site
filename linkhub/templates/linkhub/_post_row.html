@@ -1,0 +1,42 @@
+{# 공고 한 줄. show_period: 줄마다 접수기간 표시, show_source: 출처·학교 표시(전남) #}
+<div class="hub-post">
+  {% if request.user.is_staff %}
+    <input type="checkbox" class="post-checkbox form-check-input" value="{{ post.id }}" aria-label="삭제할 공고 선택">
+  {% endif %}
+
+  <div class="hub-post-main">
+    <div class="hub-post-title">
+      {% if post.is_new_today %}<span class="hub-new">NEW</span>{% endif %}
+      {{ post.highlighted_title }}
+      {% if post.is_our_program %}<span class="badge bg-success"><i class="bi bi-person-check-fill"></i> 메이킹</span>{% endif %}
+    </div>
+    <div class="hub-post-info">
+      {% if show_source %}
+        <span class="badge {{ post.source_badge_class }}">{{ post.source.name }}</span>
+        {% if post.school_name %}<span><i class="bi bi-building"></i> {{ post.school_name }}</span>{% endif %}
+      {% endif %}
+      {% if show_period %}
+        {% if post.status_label %}<span class="hub-status hub-status-{{ post.status_tone }}">{{ post.status_label }}</span>{% endif %}
+        {% if post.period_text %}<span><i class="bi bi-calendar3"></i> {{ post.period_text }}</span>{% endif %}
+        {% if post.dday %}<span class="hub-dday">{{ post.dday }}</span>{% endif %}
+      {% endif %}
+      {% if post.weekday_badges %}
+        <span>수업</span><span class="hub-days">{{ post.weekday_badges|safe }}</span>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="hub-post-actions">
+    {% for f in post.attachment_urls %}
+      <a href="{{ f.url }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-success" title="{{ f.name }}">
+        <i class="bi bi-download"></i> 공고문{% if post.attachment_urls|length > 1 %} {{ forloop.counter }}{% endif %}
+      </a>
+    {% endfor %}
+    <a href="{{ post.link }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-primary">바로가기</a>
+    {% if request.user.is_staff %}
+      <button type="button" class="btn btn-sm btn-light text-danger post-delete-btn" data-url="{% url 'linkhub:post_delete' post.id %}" aria-label="공고 삭제">
+        <i class="bi bi-trash"></i>
+      </button>
+    {% endif %}
+  </div>
+</div>

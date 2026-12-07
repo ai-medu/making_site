@@ -16,7 +16,6 @@ from .forms import SourceSiteForm
 from django.core.paginator import Paginator
 
 from django.utils import timezone
-from django.views.decorators.csrf import csrf_exempt
 from django.http import JsonResponse
 from django.views.decorators.http import require_POST
 
@@ -43,7 +42,6 @@ from .utils import highlight_department, normalize   # ✅ normalize 추가
 from .utils import extract_program_keywords_from_title
 from .utils import render_weekday_badges
 
-from linkhub.models import NeulbomConfig
 from django.db.models import Max
 
 
@@ -69,6 +67,37 @@ SOURCE_COLOR_MAP = {
     "화순교육지원청": "bg-danger",
     "장성교육지원청": "bg-primary",
 }
+
+WEEKDAY_KO = "월화수목금토일"
+
+
+def _decorate_period(post, today):
+    """목록 표시용 접수기간·상태·D-day"""
+    found = re.findall(r"(\d{4})[./\-](\d{1,2})[./\-](\d{1,2})", post.post_date or "")
+    try:
+        days = [date(int(y), int(m), int(d)) for y, m, d in found]
+    except ValueError:
+        days = []
+
+    post.start_date = days[0] if len(days) >= 2 else None
+    post.end_date = days[1] if len(days) >= 2 else None
+    post.status_label = post.status_tone = post.dday = ""
+    if not post.end_date:
+        post.period_text = (post.post_date or "").replace("등록일", "").replace("모집기간", "").strip()
+        return
+
+    short = lambda d: f"{d.month}.{d.day}({WEEKDAY_KO[d.weekday()]})"
+    post.period_text = f"{short(post.start_date)} ~ {short(post.end_date)}"
+    if today < post.start_date:
+        post.status_label, post.status_tone = "모집예정", "soon"
+        post.dday = f"D-{(post.start_date - today).days} 접수 시작"
+    elif today > post.end_date:
+        post.status_label, post.status_tone = "마감", "closed"
+    else:
+        left = (post.end_date - today).days
+        post.status_label, post.status_tone = ("마감임박", "urgent") if left <= 3 else ("모집중", "open")
+        post.dday = f"마감 D-{left}" if left else "오늘 마감"
+
 
 def post_hub(request):
     qs = CollectedPost.objects.select_related("source")
@@ -106,32 +135,13 @@ def post_hub(request):
     # ===============================
     # 🔥 NEW / 상태 / 마감일 / 강조 계산
     # ===============================
-    def _parse_end_date(post_date_str):
-        if not post_date_str:
-            return None
-        dates = _re.findall(r"\d{2,4}[./\-]\d{1,2}[./\-]\d{1,2}", post_date_str)
-        if len(dates) < 2:
-            return None
-        try:
-            d = _re.sub(r"[./]", "-", dates[1])
-            parts = d.split("-")
-            if len(parts[0]) == 2:
-                y, m, day = date_type.today().year, int(parts[1]), int(parts[2])
-            else:
-                y, m, day = int(parts[0]), int(parts[1]), int(parts[2])
-            return date_type(y, m, day)
-        except Exception:
-            return None
-
     for p in posts:
         # NEW
-        p.is_new_today = (p.collected_at.date() == today)
+        p.is_new_today = (timezone.localtime(p.collected_at).date() == today)
 
-        # 상태
+        # 상태 / 접수기간
         p.auto_status = p.get_auto_status()
-
-        # 마감일 파싱
-        p.end_date = _parse_end_date(p.post_date)
+        _decorate_period(p, today)
 
         p.source_badge_class = SOURCE_COLOR_MAP.get(
             p.source.name,
@@ -146,27 +156,6 @@ def post_hub(request):
                 .replace(":", "")
                 .strip()
             )
-
-
-        # 모집 종료일 (정렬용) ✅ 안전 파싱 (지침)
-        p.end_date = None
-        if p.post_date:
-            dates = re.findall(r"\d{2,4}[.\-]\d{1,2}[.\-]\d{1,2}", p.post_date)
-            if len(dates) >= 2:
-                try:
-                    d = dates[1].replace(".", "-")
-                    parts = d.split("-")
-
-                    # 연도 없는 경우 → 올해 기준
-                    if len(parts[0]) == 2:
-                        year = date.today().year
-                        month, day = map(int, parts)
-                    else:
-                        year, month, day = map(int, parts)
-
-                    p.end_date = date(year, month, day)
-                except Exception:
-                    p.end_date = None
 
 
         # 우리 프로그램 여부
@@ -244,25 +233,33 @@ def post_hub(request):
             if school_obj and school_obj.student_count:
                 student_count = school_obj.student_count
 
+        # 접수기간이 모두 같으면 학교 제목줄에 한 번만 표시
+        first = min(plist, key=lambda p: (p.status_tone == "closed", p.end_date or date.max))
         grouped_posts.append({
             "school": school_name,
             "student_count": student_count,
             "posts": plist,
+            "first": first,
+            "same_period": len({p.post_date for p in plist}) == 1,
             "has_new": any(p.is_new_today for p in plist),  # ✅ 학교 NEW 표시
         })
+
+    # 광주: 접수 중(마감 빠른 순) → 모집예정 → 마감
+    if area != "jeonnam":
+        order = {"urgent": 0, "open": 0, "soon": 1, "closed": 3}
+        grouped_posts.sort(key=lambda g: (
+            order.get(g["first"].status_tone, 2),
+            g["first"].end_date or date.max,
+            g["school"],
+        ))
 
     paginator = Paginator(grouped_posts, 100)
     page_obj = paginator.get_page(request.GET.get("page"))
 
     # ===============================
-    # 🔥 늘봄 수집 기준일 / 최근 수집일
+    # 🔥 최근 수집일 (보고 있는 지역 기준)
     # ===============================
-    config = NeulbomConfig.objects.first()
-    cutoff_date = config.cutoff_date if config else None
-
-    latest_collected_at = CollectedPost.objects.aggregate(
-        last=Max("collected_at")
-    )["last"]
+    latest_collected_at = qs.aggregate(last=Max("collected_at"))["last"]
 
     latest_collected_date = (
         timezone.localtime(latest_collected_at).date()
@@ -275,7 +272,10 @@ def post_hub(request):
     if area == "jeonnam":
         sources = SourceSite.objects.filter(active=True, area="JEONNAM")
     else:
-        sources = SourceSite.objects.filter(active=True)
+        sources = SourceSite.objects.filter(active=True, area="GWANGJU")
+
+    page_params = request.GET.copy()
+    page_params.pop("page", None)
 
     # 🔥 SourceSite 색상 매핑 (라디오 버튼용)
     for s in sources:
@@ -297,7 +297,9 @@ def post_hub(request):
             "department": department,
             "school": school_kw,
         },
-        "cutoff_date": cutoff_date,
+        "school_count": len(grouped_posts),
+        "post_count": len(posts),
+        "page_query": page_params.urlencode(),
         "latest_collected_date": latest_collected_date,
         "crontab_active": _crontab_is_active() if request.user.is_staff else False,
         "linkhub_config": LinkhubConfig.get() if request.user.is_staff else None,
@@ -515,65 +517,9 @@ def source_toggle_active(request, pk):
     })
 
 
-@csrf_exempt
-@require_POST
-def collect_receive_api(request):
-    try:
-        payload = json.loads(request.body)
-    except json.JSONDecodeError:
-        return JsonResponse({"ok": False, "error": "invalid json"}, status=400)
-
-    saved = 0
-    received = len(payload)
-
-    for item in payload:
-        source = SourceSite.objects.get(id=item["source_id"])
-
-        _, created = CollectedPost.objects.get_or_create(
-            source=source,
-            mng_no=item["mng_no"],
-            defaults={
-                "title": item["title"],
-                "link": item["link"],
-                "region": item.get("region", ""),
-                "school_name": item.get("school_name", ""),
-                "post_date": item.get("post_date", ""),
-                "status": item.get("status", ""),
-                "is_new": True,
-            }
-        )
-        if created:
-            saved += 1
-
-    return JsonResponse({"ok": True, "received": received, "saved": saved})
-
-# linkhub/views.py
 from django.views.decorators.http import require_POST
 from django.http import JsonResponse
-import json
-from .models import NeulbomConfig
 from django.contrib.admin.views.decorators import staff_member_required
-
-@staff_member_required
-@require_POST
-def neulbom_cutoff_update(request):
-    try:
-        payload = json.loads(request.body)
-        cutoff_date = payload.get("cutoff_date")
-    except Exception:
-        return JsonResponse({"ok": False}, status=400)
-
-    config, _ = NeulbomConfig.objects.get_or_create(
-        id=1,
-        defaults={"cutoff_date": cutoff_date}
-    )
-    config.cutoff_date = cutoff_date
-    config.save(update_fields=["cutoff_date"])
-
-    return JsonResponse({
-        "ok": True,
-        "cutoff_date": cutoff_date
-    })
 
 
 import subprocess
