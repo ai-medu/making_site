@@ -752,6 +752,27 @@
       params.set('clone_month', checked[0].dataset.month);
       window.location.href = button.dataset.createUrl + '?' + params.toString();
     });
+
+    // 강사·학교·기관 선택창은 3초 뒤 자동으로 닫힘 (마우스를 올려둔 동안은 유지, 벗어나면 다시 3초)
+    document.addEventListener('DOMContentLoaded', function () {
+      document.querySelectorAll('#desktopQuickFilters .release-quick-filter-panel').forEach(function (panel) {
+        let timer = null;
+        const stop = () => clearTimeout(timer);
+        const start = () => {
+          stop();
+          timer = setTimeout(function () {
+            if (panel.classList.contains('show') && !panel.matches(':hover')) {
+              bootstrap.Collapse.getOrCreateInstance(panel, { toggle: false }).hide();
+            }
+          }, 3000);
+        };
+        panel.addEventListener('shown.bs.collapse', start);
+        panel.addEventListener('hide.bs.collapse', stop);
+        panel.addEventListener('mouseenter', stop);
+        panel.addEventListener('mouseleave', start);
+        if (panel.classList.contains('show')) start();
+      });
+    });
   </script>
 
   {% for group in grouped_list %}
