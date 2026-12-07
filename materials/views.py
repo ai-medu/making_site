@@ -60,6 +60,7 @@ from .models import MaterialRelease
 from django.contrib.auth.decorators import user_passes_test
 from django.db import transaction
 from accounts.utils import send_kakao_message
+from main.notify import notify_release_registered
 from django.db.models import Sum, F, Case, When, Value, IntegerField, ExpressionWrapper
 from django.contrib.humanize.templatetags.humanize import intcomma
 from django.utils import timezone
@@ -266,6 +267,8 @@ def _legacy_create_release_old(request):
                     print(f"[❌ ERROR] row {i}: {e}")
 
         if any_saved:
+            if not request.user.is_staff:
+                notify_release_registered(release)
             from accounts.utils import send_kakao_message
             try:
                 admin_user = User.objects.get(username="withjongseok@naver.com")
@@ -509,7 +512,9 @@ def create_release(request):
                 {**base_context, "error": "출고 품목을 입력해주세요."},
             )
 
-        # 새출고 시에는 알림 발송을 생략합니다.
+        # 강사가 직접 등록한 출고는 관리자에게 알림 (카카오톡 발송은 하지 않음)
+        if not request.user.is_staff:
+            notify_release_registered(release)
         messages.success(request, "새 교구출고 등록이 완료되었습니다.")
 
         params = request.GET.copy()
@@ -1050,6 +1055,7 @@ def request_release_notification(request, institution_id, order_month):
             return redirect("release_list")
 
         institution = releases.first().institution
+        notify_release_registered(releases.order_by("-created_at").first(), "교구 출고 요청")
         mat_counts = {}
         for r in releases:
             for item in r.items.filter(status="pending"):

@@ -52,6 +52,7 @@
         <!-- ✅ 이름 + 햄버거 버튼 (항상 표시) -->
         <div class="d-flex align-items-center gap-2 ms-auto flex-shrink-0">
           {% if user.is_authenticated %}
+          <div class="d-xl-none">{% include "main/_notification_bell.html" %}</div>
           <span class="text-white small text-truncate d-xl-none" style="max-width: 80px;">
             <i class="bi bi-person-circle me-1"></i>{{ request.user.first_name|default:request.user.username }}님
           </span>
@@ -95,6 +96,7 @@
             {% if user.is_authenticated %}
               <!-- 데스크탑(xl+): 이름 + 버튼 가로 표시 -->
               <li class="nav-item d-none d-xl-flex align-items-center gap-2">
+                {% include "main/_notification_bell.html" %}
                 <span class="navbar-text text-white small me-1">
                   <i class="bi bi-person-circle me-1"></i>{{ request.user.first_name|default:request.user.username }}님
                 </span>

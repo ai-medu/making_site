@@ -1,4 +1,5 @@
 from django.db import models
+from django.utils import timezone
 
 class MenuItem(models.Model):
     ACCESS_LEVELS = (
@@ -76,3 +77,38 @@ class AIApiKey(models.Model):
         if len(k) <= 10:
             return "*" * len(k)
         return f"{k[:4]}{'*' * 8}{k[-4:]}"
+
+
+class Notification(models.Model):
+    """화면 상단 종 아이콘에 보이는 알림"""
+    recipient = models.ForeignKey("auth.User", on_delete=models.CASCADE, related_name="notifications")
+    kind = models.CharField(max_length=20)
+    title = models.CharField(max_length=120)
+    message = models.CharField(max_length=300, blank=True)
+    url = models.CharField(max_length=300, blank=True)
+    is_read = models.BooleanField(default=False)
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+        indexes = [models.Index(fields=["recipient", "is_read"])]
+        verbose_name = "알림"
+        verbose_name_plural = "알림"
+
+
+class TelegramBot(models.Model):
+    """관리자 알림용 텔레그램 봇 (1개)"""
+    token = models.CharField(max_length=120)
+    username = models.CharField(max_length=100)
+
+    @classmethod
+    def get(cls):
+        return cls.objects.filter(pk=1).first()
+
+
+class TelegramLink(models.Model):
+    """관리자별 텔레그램 대화방 연결"""
+    user = models.OneToOneField("auth.User", on_delete=models.CASCADE, related_name="telegram_link")
+    code = models.CharField(max_length=40)
+    chat_id = models.CharField(max_length=40, blank=True)
+    linked_at = models.DateTimeField(null=True, blank=True)

@@ -1,0 +1,50 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="container py-3" style="max-width: 720px;">
+  <h4 class="fw-bold mb-3"><i class="bi bi-telegram text-primary"></i> 텔레그램 알림 설정</h4>
+
+  <div class="card mb-3">
+    <div class="card-body">
+      <h6 class="fw-bold">1. 알림 봇 {% if bot %}<span class="badge bg-success">등록됨 @{{ bot.username }}</span>{% endif %}</h6>
+      {% if user.is_superuser %}
+        <ol class="small mb-2">
+          <li>텔레그램에서 <a href="https://t.me/BotFather" target="_blank" rel="noopener">@BotFather</a>를 열고 <code>/newbot</code>을 보냅니다.</li>
+          <li>봇 이름(예: 메듀사 알림)과 <code>bot</code>으로 끝나는 아이디를 정합니다.</li>
+          <li>받은 토큰(숫자:영문)을 아래 칸에 붙여넣고 등록합니다.</li>
+        </ol>
+        <form method="post" class="d-flex gap-2">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="save_bot">
+          <input type="password" name="token" class="form-control form-control-sm" autocomplete="off" required
+                 placeholder="{% if bot %}새 토큰으로 바꿀 때만 입력{% else %}봇 토큰{% endif %}">
+          <button type="submit" class="btn btn-sm btn-primary text-nowrap">등록</button>
+        </form>
+      {% elif not bot %}
+        <div class="small text-muted">최고 관리자가 먼저 봇을 등록해야 합니다.</div>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if bot %}
+  <div class="card">
+    <div class="card-body">
+      <h6 class="fw-bold">2. 내 텔레그램 {% if link.chat_id %}<span class="badge bg-success">연결됨</span>{% else %}<span class="badge bg-secondary">연결 안 됨</span>{% endif %}</h6>
+      {% if link.chat_id %}
+        <p class="small text-muted">회원가입 승인 요청, 교구 출고 등록·요청, 모집 지원·신청, 입금 확인을 텔레그램으로 받습니다.</p>
+        <div class="d-flex gap-2">
+          <form method="post">{% csrf_token %}<input type="hidden" name="action" value="test"><button class="btn btn-sm btn-primary">테스트 보내기</button></form>
+          <form method="post" onsubmit="return confirm('텔레그램 연결을 해제할까요?');">{% csrf_token %}<input type="hidden" name="action" value="disconnect"><button class="btn btn-sm btn-outline-danger">연결 해제</button></form>
+        </div>
+      {% else %}
+        <ol class="small">
+          <li>알림을 받을 휴대폰이나 PC에서 <a href="https://t.me/{{ bot.username }}?start={{ link.code }}" target="_blank" rel="noopener" class="fw-bold">내 봇 열기</a>를 누르고 <strong>시작</strong>을 누릅니다.</li>
+          <li>돌아와서 아래 <strong>연결 확인</strong>을 누릅니다.</li>
+        </ol>
+        <form method="post">{% csrf_token %}<input type="hidden" name="action" value="confirm"><button class="btn btn-sm btn-primary">연결 확인</button></form>
+      {% endif %}
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

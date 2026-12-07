@@ -91,6 +91,18 @@ def quote_alerts(request):
         return {}
 
 
+def notifications(request):
+    user = getattr(request, 'user', None)
+    if not user or not user.is_authenticated:
+        return {}
+    try:
+        from .models import Notification
+        mine = Notification.objects.filter(recipient=user)
+        return {'notify_unread': mine.filter(is_read=False).count(), 'notify_recent': list(mine[:10])}
+    except Exception:
+        return {}
+
+
 def menu_items(request):
     user = request.user
 

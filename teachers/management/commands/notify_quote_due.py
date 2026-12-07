@@ -3,6 +3,7 @@ from django.core.management.base import BaseCommand
 from django.utils import timezone
 
 from accounts.utils import send_kakao_message
+from main.notify import notify_user
 from teachers.models import TeachingInstitution
 
 
@@ -24,6 +25,8 @@ class Command(BaseCommand):
             name = inst.school.name if inst.school else inst.name
             text = (f"[견적서 발행 알림]\n{name} {inst.quote_target_month()}월분 견적서를 발행할 차례입니다. (매월 {inst.quote_day}일)\n"
                     f"바로가기로 견적서를 물품명,수량 확인 후 이메일 발송 버튼 눌러주세요.")
+            notify_user(inst.teacher, "quote", "견적서 발행 차례",
+                        f"{name} {inst.quote_target_month()}월분 (매월 {inst.quote_day}일)", inst.quote_preview_path(today))
             res = send_kakao_message(inst.teacher, text, link_url=f"{settings.SITE_URL}{inst.quote_preview_path(today)}")
             if res.get("result_code") == 0:
                 sent += 1

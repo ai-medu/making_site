@@ -540,3 +540,16 @@ nav.custom-navbar button.navbar-toggler .navbar-toggler-icon {
     color: var(--text-light);
     background-color: transparent;
 }
+
+/* ===== 상단 알림 ===== */
+.notify-bell .notify-menu { width: 320px; max-width: calc(100vw - 24px); padding: 0; background: #fff !important; }
+.notify-scroll { max-height: 360px; overflow-y: auto; }
+.notify-item { display: block; padding: .6rem 1rem; border-bottom: 1px solid #f1f5f9; text-decoration: none; color: #334155; }
+.notify-item:hover { background: #f8fafc; color: #0f172a; }
+.notify-item.unread { background: #eff6ff; }
+.notify-title { display: block; font-weight: 700; font-size: .87rem; color: #0f172a; }
+.notify-text { display: block; font-size: .8rem; word-break: keep-all; overflow-wrap: anywhere; }
+.notify-time { display: block; font-size: .72rem; color: #94a3b8; }
+@media (max-width: 1199.98px) {
+  .notify-bell .notify-menu { position: fixed !important; top: 62px !important; right: 12px !important; left: auto !important; transform: none !important; }
+}
