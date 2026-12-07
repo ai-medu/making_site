@@ -1,0 +1,88 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="container py-4" style="max-width: 720px;">
+  <h4 class="fw-bold mb-3">늘봄허브 광주 공고 가져오기</h4>
+
+  {% if not user.is_staff %}
+    <div class="alert alert-warning">
+      관리자 계정으로 <a href="{% url 'login' %}?next={% url 'linkhub:neulbom_import' %}">로그인</a>한 뒤,
+      늘봄허브에서 가져오기 버튼을 다시 눌러 주세요.
+    </div>
+  {% else %}
+    <div id="importStatus" class="alert d-none"></div>
+
+    <div class="card mb-3">
+      <div class="card-body">
+        <h6 class="fw-bold">처음 한 번만: 버튼 등록</h6>
+        <p class="mb-2">PC 크롬에서 <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>B</kbd>로 북마크바를 켠 뒤, 아래 파란 버튼을 북마크바로 <strong>끌어다 놓으세요</strong>.</p>
+        <a id="bookmarklet" class="btn btn-primary" href="#">늘봄 공고 가져오기</a>
+        <button type="button" id="copyBookmarklet" class="btn btn-outline-secondary btn-sm ms-2">끌어놓기가 안 되면 코드 복사</button>
+        <div class="small text-muted mt-2">코드를 복사한 경우에는 새 북마크를 만들고 URL 칸에 붙여넣으면 됩니다.</div>
+      </div>
+    </div>
+
+    <div class="card mb-3">
+      <div class="card-body">
+        <h6 class="fw-bold">공고를 가져올 때마다</h6>
+        <ol class="mb-0">
+          <li><a href="https://neulbomhub.kosac.re.kr/prrg/user/logi/login.do" target="_blank" rel="noopener">늘봄허브</a>에 로그인합니다.</li>
+          <li>늘봄허브 화면에서 북마크바의 <strong>늘봄 공고 가져오기</strong>를 누릅니다.</li>
+          <li>새 창에 등록 결과가 나옵니다.</li>
+        </ol>
+      </div>
+    </div>
+
+    <a href="{% url 'linkhub:post_hub' %}?area=gwangju" class="btn btn-outline-primary">광주 모집공고 보기</a>
+
+    {{ collector_js|json_script:"collectorSource" }}
+    <script>
+      (function () {
+        const HUB = 'https://neulbomhub.kosac.re.kr';
+        const code = JSON.parse(document.getElementById('collectorSource').textContent)
+          .replace('__ORIGIN__', location.origin);
+        const href = 'javascript:' + encodeURIComponent(code);
+        const link = document.getElementById('bookmarklet');
+        link.setAttribute('href', href);
+        link.addEventListener('click', function (e) {
+          e.preventDefault();
+          alert('이 버튼은 북마크바로 끌어다 놓은 뒤, 늘봄허브 화면에서 눌러 주세요.');
+        });
+        document.getElementById('copyBookmarklet').addEventListener('click', function () {
+          navigator.clipboard.writeText(href).then(() => alert('복사했습니다.'));
+        });
+
+        if (!window.opener || !new URLSearchParams(location.search).has('receive')) return;
+
+        const status = document.getElementById('importStatus');
+        const show = (type, text) => {
+          status.className = 'alert alert-' + type;
+          status.textContent = text;
+        };
+        let saving = false;
+        window.addEventListener('message', async function (e) {
+          if (e.origin !== HUB || !e.data || e.data.type !== 'neulbom-posts' || saving) return;
+          saving = true;
+          show('info', e.data.posts.length + '건을 받아 등록하는 중…');
+          try {
+            const res = await fetch('{% url "linkhub:neulbom_import" %}', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', 'X-CSRFToken': '{{ csrf_token }}' },
+              body: JSON.stringify({ posts: e.data.posts }),
+            });
+            const data = await res.json();
+            if (!data.ok) throw new Error(data.error);
+            show('success', '등록 완료: 새 공고 ' + data.created + '건, 갱신 ' + data.updated + '건, 제외 ' + data.skipped + '건 (제외: 첨부파일 없음·마감)');
+          } catch (error) {
+            show('danger', '등록 실패: ' + error.message);
+          } finally {
+            saving = false;
+          }
+        });
+        show('info', '늘봄허브에서 공고를 읽는 중입니다. 이 창을 닫지 말고 기다려 주세요.');
+        window.opener.postMessage({ type: 'neulbom-ready' }, HUB);
+      })();
+    </script>
+  {% endif %}
+</div>
+{% endblock %}

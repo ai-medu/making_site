@@ -1,5 +1,6 @@
 from django.urls import path, include
 from . import views
+from .neulbom_import import neulbom_import
 
 app_name = "linkhub"
 
@@ -18,6 +19,7 @@ urlpatterns = [
     path("sources/<int:pk>/delete/", views.source_delete, name="source_delete"),
 
     path("source/<int:pk>/toggle/",views.source_toggle_active,name="source_toggle_active",),
+    path("neulbom/import/", neulbom_import, name="neulbom_import"),
     path("api/", include("linkhub.api_urls")),
     
     path( "neulbom/cutoff/update/", views.neulbom_cutoff_update, name="neulbom_cutoff_update" ),

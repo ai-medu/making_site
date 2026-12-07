@@ -4,7 +4,7 @@ import json
 from django.shortcuts import render
 from django.urls import reverse
 
-from .models import CollectedPost, LinkhubConfig, post_is_expired
+from .models import CollectedPost, LinkhubConfig, post_is_expired, GWANGJU_REGION_Q
 from django.contrib.admin.views.decorators import staff_member_required
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib import messages
@@ -79,7 +79,7 @@ def post_hub(request):
     area = request.GET.get("area", "gwangju")
 
     if area == "gwangju":
-        qs = qs.filter(region__startswith="광주")
+        qs = qs.filter(GWANGJU_REGION_Q)
         enable_department = True
     elif area == "jeonnam":
         qs = qs.filter(region__icontains="전라남도")
@@ -307,7 +307,7 @@ def post_hub(request):
 
 def post_hub_gwangju(request):
     qs = CollectedPost.objects.select_related("source") \
-        .filter(region__startswith="광주")
+        .filter(GWANGJU_REGION_Q)
 
     return post_hub(
         request,
@@ -353,7 +353,7 @@ def collectedpost_delete_all(request):
         qs = CollectedPost.objects.filter(region__icontains="전라남도")
         area_label = "전남"
     else:
-        qs = CollectedPost.objects.filter(region__startswith="광주")
+        qs = CollectedPost.objects.filter(GWANGJU_REGION_Q)
         area_label = "광주"
 
     deleted_count = qs.count()

@@ -53,10 +53,17 @@
                 style="width: 150px;"
                 onchange="saveCutoffDate(this.value)">
 
+            <!-- 광주(늘봄허브)는 로그인이 필요해 관리자 브라우저에서 가져옴 -->
+            {% if area != 'jeonnam' %}
+            <a href="{% url 'linkhub:neulbom_import' %}" class="btn btn-success btn-sm">
+                <i class="bi bi-box-arrow-in-down"></i> 늘봄허브에서 가져오기
+            </a>
+            {% endif %}
+
             <!-- 공고수집 -->
             <button type="button" id="collectRunBtn" class="btn btn-primary btn-sm"
                 data-url="{% url 'linkhub:collect_run' %}" data-status-url="{% url 'linkhub:collect_status' %}" data-csrf="{{ csrf_token }}">
-                <i class="bi bi-arrow-repeat"></i> 공고수집
+                <i class="bi bi-arrow-repeat"></i> {% if area != 'jeonnam' %}전남 수집{% else %}공고수집{% endif %}
             </button>
 
             <!-- 선택삭제 -->
