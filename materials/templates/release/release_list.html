@@ -1042,7 +1042,7 @@
                   {# ✅ 견적서 발행 → 발송완료로 대체 #}
                   {% if group.estimate_sent %}
                     <a href="{% url 'estimate_preview' group.institution.id group.order_month %}?teacher={{ selected_teacher_id|default_if_none:'' }}&institution={{ selected_institution_id|default_if_none:'' }}&order_month={{ selected_order_month|default_if_none:'' }}" 
-                      class="btn btn-sm btn-success"><i class="bi bi-check-circle-fill"></i> 견적서 완료</a>
+                      class="btn btn-sm btn-success" title="견적서 완료{% if group.estimate_sent_at %} {{ group.estimate_sent_at|date:"Y-m-d H:i" }}{% endif %}"><i class="bi bi-check-circle-fill"></i> 견적서 완료{% if group.estimate_sent_at %} {{ group.estimate_sent_at|date:"n/j" }}{% endif %}</a>
                   {% else %}
                     <a href="{% url 'estimate_preview' group.institution.id group.order_month %}?teacher={{ selected_teacher_id|default_if_none:'' }}&institution={{ selected_institution_id|default_if_none:'' }}&order_month={{ selected_order_month|default_if_none:'' }}" 
                       class="btn btn-sm btn-primary"><i class="bi bi-file-earmark-plus"></i> 견적서 발행</a>
@@ -1051,13 +1051,13 @@
                   {# 세금계산서 발행 버튼 영역 #}
                   {% if group.tax_invoice_sent %}
                     {% if user.is_staff %}
-                      <button type="button" class="btn btn-sm btn-success" title="눌러서 서류를 다시 발송할 수 있습니다"
+                      <button type="button" class="btn btn-sm btn-success" title="세금계산서 완료{% if group.tax_invoice_sent_at %} {{ group.tax_invoice_sent_at|date:"Y-m-d H:i" }}{% endif %} · 눌러서 서류를 다시 발송할 수 있습니다"
                               data-bs-toggle="modal"
                               data-bs-target="#taxInvoiceModal-{{ group.institution.id }}-{{ group.order_month }}">
-                        <i class="bi bi-check-circle-fill"></i> 세금계산서 완료
+                        <i class="bi bi-check-circle-fill"></i> 세금계산서 완료{% if group.tax_invoice_sent_at %} {{ group.tax_invoice_sent_at|date:"n/j" }}{% endif %}
                       </button>
                     {% else %}
-                      <button type="button" class="btn btn-sm btn-success" disabled><i class="bi bi-check-circle-fill"></i> 세금계산서 완료</button>
+                      <button type="button" class="btn btn-sm btn-success" disabled><i class="bi bi-check-circle-fill"></i> 세금계산서 완료{% if group.tax_invoice_sent_at %} {{ group.tax_invoice_sent_at|date:"n/j" }}{% endif %}</button>
                     {% endif %}
                   {% else %}
                     {% if user.is_staff %}
@@ -1117,7 +1117,7 @@
 
                   {% if group.estimate_sent %}
                     <a href="{% url 'estimate_preview' group.institution.id group.order_month %}?teacher={{ selected_teacher_id|default_if_none:'' }}&institution={{ selected_institution_id|default_if_none:'' }}&order_month={{ selected_order_month|default_if_none:'' }}"
-                      class="btn btn-sm btn-success" title="견적서 완료"><i class="bi bi-check-circle-fill"></i></a>
+                      class="btn btn-sm btn-success" title="견적서 완료{% if group.estimate_sent_at %} {{ group.estimate_sent_at|date:"Y-m-d H:i" }}{% endif %}"><i class="bi bi-check-circle-fill"></i>{% if group.estimate_sent_at %} 견적 {{ group.estimate_sent_at|date:"n/j" }}{% endif %}</a>
                   {% else %}
                     <a href="{% url 'estimate_preview' group.institution.id group.order_month %}?teacher={{ selected_teacher_id|default_if_none:'' }}&institution={{ selected_institution_id|default_if_none:'' }}&order_month={{ selected_order_month|default_if_none:'' }}"
                       class="btn btn-sm btn-primary" title="견적서 발행"><i class="bi bi-file-earmark-plus"></i></a>
@@ -1125,13 +1125,13 @@
 
                   {% if group.tax_invoice_sent %}
                     {% if user.is_staff %}
-                      <button type="button" class="btn btn-sm btn-success" title="세금계산서 완료 (눌러서 서류 재발송)"
+                      <button type="button" class="btn btn-sm btn-success" title="세금계산서 완료{% if group.tax_invoice_sent_at %} {{ group.tax_invoice_sent_at|date:"Y-m-d H:i" }}{% endif %} (눌러서 서류 재발송)"
                               data-bs-toggle="modal"
                               data-bs-target="#taxInvoiceModal-{{ group.institution.id }}-{{ group.order_month }}">
-                        <i class="bi bi-check-circle-fill"></i>
+                        <i class="bi bi-check-circle-fill"></i>{% if group.tax_invoice_sent_at %} 계산서 {{ group.tax_invoice_sent_at|date:"n/j" }}{% endif %}
                       </button>
                     {% else %}
-                      <button type="button" class="btn btn-sm btn-success" disabled title="세금계산서 완료"><i class="bi bi-check-circle-fill"></i></button>
+                      <button type="button" class="btn btn-sm btn-success" disabled title="세금계산서 완료{% if group.tax_invoice_sent_at %} {{ group.tax_invoice_sent_at|date:"Y-m-d H:i" }}{% endif %}"><i class="bi bi-check-circle-fill"></i>{% if group.tax_invoice_sent_at %} 계산서 {{ group.tax_invoice_sent_at|date:"n/j" }}{% endif %}</button>
                     {% endif %}
                   {% endif %}
                   {% if not group.tax_invoice_sent %}

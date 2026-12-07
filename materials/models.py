@@ -169,11 +169,13 @@ class MaterialRelease(models.Model):
         default=False,
         verbose_name="견적서 발행 여부"
     )
+    estimate_sent_at = models.DateTimeField("견적서 완료일", null=True, blank=True)
     
     tax_invoice_sent = models.BooleanField(
         default=False,
         verbose_name="세금계산서 발행 여부"
     )
+    tax_invoice_sent_at = models.DateTimeField("세금계산서 완료일", null=True, blank=True)
     
     # 작성자 필드
     created_by = models.ForeignKey(

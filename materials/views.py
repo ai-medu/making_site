@@ -685,6 +685,8 @@ def release_list(request):
                 "payment_date": getattr(order, 'payment_date', None),
                 "estimate_sent": True,
                 "tax_invoice_sent": False,
+                "estimate_sent_at": None,
+                "tax_invoice_sent_at": None,
                 "program_display": program_display,
                 "materials_summary": {},
                 "unshipped_materials_summary": {},
@@ -700,6 +702,11 @@ def release_list(request):
             grouped_data[key]["estimate_sent"] = False
         if bool(getattr(order, 'tax_invoice_sent', False)):
             grouped_data[key]["tax_invoice_sent"] = True
+        # 묶음에 여러 건이면 가장 늦게 완료한 날짜를 보여준다
+        for date_key in ("estimate_sent_at", "tax_invoice_sent_at"):
+            done_at = getattr(order, date_key)
+            if done_at and (not grouped_data[key][date_key] or done_at > grouped_data[key][date_key]):
+                grouped_data[key][date_key] = done_at
         if getattr(order, 'source_type', '') == 'levelup_auto':
             grouped_data[key]["source_type"] = 'levelup_auto'
 
@@ -771,8 +778,12 @@ def release_list(request):
         grouped_list.append(data)
 
     if user.is_staff:
-        teachers = User.objects.filter(profile__user_type='teacher').order_by('first_name')
-        center_teachers = User.objects.filter(profile__user_type='center_teacher').order_by('first_name')
+        # 강사 선택에는 운영 중인 출강장소가 있는 강사만 (미수금이 남았거나 지금 선택된 강사는 유지)
+        listed_ids = set(institutions.values_list('teacher_id', flat=True)) | set(teacher_unpaid_counts)
+        if str(selected_teacher_id or '').isdigit():
+            listed_ids.add(int(selected_teacher_id))
+        teachers = User.objects.filter(profile__user_type='teacher', id__in=listed_ids).order_by('first_name')
+        center_teachers = User.objects.filter(profile__user_type='center_teacher', id__in=listed_ids).order_by('first_name')
     else:
         teachers = User.objects.filter(id=user.id, profile__user_type='teacher')
         center_teachers = User.objects.filter(id=user.id, profile__user_type='center_teacher')
@@ -1598,8 +1609,9 @@ def generate_estimate(request, institution_id, order_month):
         # ✅ 견적 발송 여부 업데이트
         MaterialRelease.objects.filter(
             institution_id=institution_id,
-            order_month=order_month
-        ).update(estimate_sent=True)
+            order_month=order_month,
+            estimate_sent=False,
+        ).update(estimate_sent=True, estimate_sent_at=timezone.now())
 
     # 빌드 & 응답
     doc.build(story)
@@ -2817,8 +2829,9 @@ def estimate_send(request, institution_id, order_month):
 
         MaterialRelease.objects.filter(
             institution_id=institution_id,
-            order_month=order_month
-        ).update(estimate_sent=True)
+            order_month=order_month,
+            estimate_sent=False,
+        ).update(estimate_sent=True, estimate_sent_at=timezone.now())
 
         # 견적발행 알림: 이메일을 보냈으니 이번 달 알림을 끈다
         try:
@@ -3508,8 +3521,9 @@ def tax_invoice_issue(request, institution_id, order_month):
 
     MaterialRelease.objects.filter(
         institution_id=institution_id,
-        order_month=order_month
-    ).update(tax_invoice_sent=True)
+        order_month=order_month,
+        tax_invoice_sent=False,
+    ).update(tax_invoice_sent=True, tax_invoice_sent_at=timezone.now())
 
     messages.success(request, f"{order_month} 세금계산서 발행 처리 완료!")
     return redirect_with_filters(request, "release_list")

@@ -1,3 +1,4 @@
+from django.conf import settings
 from .models import MenuItem
 
 
@@ -89,6 +90,21 @@ def quote_alerts(request):
         return {'quote_alerts': items}
     except Exception:
         return {}
+
+
+def _file_version(path):
+    try:
+        return int((settings.BASE_DIR / path).stat().st_mtime)
+    except OSError:
+        return 0
+
+
+# 배포 때(프로세스 재시작) 다시 계산 → 스타일이 바뀌면 브라우저가 새로 받는다
+CSS_VERSION = _file_version('static/css/custom.css')
+
+
+def asset_version(request):
+    return {'css_version': CSS_VERSION}
 
 
 def notifications(request):
