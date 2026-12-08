@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="container mt-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h4 class="mb-0"><i class="bi bi-list-ol me-2"></i>단계별 로봇 목록</h4>
+    <a href="{% url 'kitprogress:institution_list' %}" class="btn btn-outline-secondary btn-sm">진도관리</a>
+  </div>
+
+  <ul class="nav nav-pills mb-3 gap-1">
+    {% for key, label in kit_choices %}
+      <li class="nav-item"><a class="nav-link py-1 {% if key == robot %}active{% endif %}" href="?robot={{ key }}">{{ label }}</a></li>
+    {% endfor %}
+  </ul>
+  <p class="text-muted small">교재 순서대로 한 줄에 로봇 하나씩 적고 저장하세요. 이미 완성 체크한 기록의 이름은 바뀌지 않습니다.</p>
+
+  <div class="row g-3">
+    {% for b in blocks %}
+      <div class="col-12 col-md-6 col-lg-4">
+        <form method="post" class="card shadow-sm h-100">
+          {% csrf_token %}
+          <input type="hidden" name="robot" value="{{ robot }}">
+          <input type="hidden" name="stage" value="{{ b.stage }}">
+          <div class="card-header d-flex justify-content-between align-items-center">
+            <b>{{ robot_name }} {{ b.stage }}</b>
+            {% if b.count %}<span class="badge bg-success">{{ b.count }}개</span>{% else %}<span class="badge bg-secondary">미등록</span>{% endif %}
+          </div>
+          <div class="card-body">
+            <textarea name="names" class="form-control" rows="12" aria-label="{{ b.stage }} 로봇 이름">{{ b.names }}</textarea>
+          </div>
+          <div class="card-footer text-end"><button class="btn btn-primary btn-sm">저장</button></div>
+        </form>
+      </div>
+    {% empty %}
+      <div class="col-12"><div class="alert alert-secondary">단계 정보가 없습니다. 단계업 안내에 단계를 먼저 추가해주세요.</div></div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

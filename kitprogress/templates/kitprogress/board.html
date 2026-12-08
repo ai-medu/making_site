@@ -1,0 +1,207 @@
+{% extends "base.html" %}
+{% block extra_css %}
+<style>
+  .kp-card { border: 1px solid #e9ecef; border-radius: 12px; background: #fff; padding: .8rem .9rem; height: 100%; scroll-margin-top: 90px; word-break: keep-all; }
+  .kp-card:target { border-color: #198754; box-shadow: 0 0 0 3px rgba(25,135,84,.18); }
+  .kp-next { font-size: 1.1rem; font-weight: 700; }
+  .kp-card .progress { height: 6px; }
+  .kp-pick .btn { min-width: 3.2rem; }
+</style>
+{% endblock %}
+{% block content %}
+<div class="container mt-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h4 class="mb-0"><i class="bi bi-list-check me-2"></i>{{ institution.name }} 진도</h4>
+    <div class="d-flex gap-2">
+      <a href="{% url 'kitprogress:ranking' %}?institution={{ institution.id }}" class="btn btn-warning btn-sm"><i class="bi bi-trophy me-1"></i>월간 순위</a>
+      <a href="{% url 'kitprogress:institution_list' %}" class="btn btn-outline-secondary btn-sm">학교 목록</a>
+    </div>
+  </div>
+
+  {% for division, students in divisions %}
+    <h5 class="mt-4 mb-2">{{ division }} <span class="text-muted small">{{ students|length }}명</span></h5>
+    <div class="row g-2">
+      {% for st in students %}
+        <div class="col-12 col-md-6 col-xl-4">
+          <div class="kp-card" id="s{{ st.id }}">
+            <div class="d-flex justify-content-between align-items-start gap-2">
+              <div>
+                <a href="{% url 'kitprogress:student_history' st.id %}" class="fw-bold text-decoration-none">{{ st.name }}</a>
+                <span class="text-muted small">{{ st.grade }}-{{ st.class_name }} {{ st.number }}번</span>
+              </div>
+              <span class="badge bg-light text-dark border">이번 달 {{ st.month_count }}개</span>
+            </div>
+
+            {% if st.state %}
+              <div class="d-flex justify-content-between align-items-center mt-2">
+                <span class="badge bg-success-subtle text-success-emphasis">{{ st.state.robot_name }} {{ st.state.stage }}</span>
+                <span class="small text-muted">{% if st.state.total %}{{ st.state.passed }} / {{ st.state.total }}{% else %}{{ st.state.passed }}개 완료{% endif %}</span>
+              </div>
+              {% if st.state.total %}
+                <div class="progress mt-1"><div class="progress-bar bg-success" style="width: {{ st.state.percent }}%"></div></div>
+              {% endif %}
+
+              {% if st.state.next %}
+                <div class="kp-next mt-2">{{ st.state.next.0 }}. {{ st.state.next.1 }}</div>
+              {% else %}
+                <div class="kp-next mt-2 text-success"><i class="bi bi-trophy-fill"></i> {{ st.state.stage }} 완료!</div>
+                {% if st.state.hint %}<div class="small text-warning-emphasis">{{ st.state.hint }}</div>{% endif %}
+              {% endif %}
+
+              <div class="d-flex flex-wrap gap-2 mt-2">
+                {% if st.state.next %}
+                  <button type="button" class="btn btn-success btn-sm flex-grow-1" data-bs-toggle="modal" data-bs-target="#doneModal"
+                          data-url="{% url 'kitprogress:complete' st.id %}" data-name="{{ st.name }}"
+                          data-robot="{{ st.state.robot }}" data-stage="{{ st.state.stage }}"
+                          data-number="{{ st.state.next.0 }}" data-title="{{ st.state.next.1 }}">
+                    <i class="bi bi-check-lg"></i> 완성
+                  </button>
+                {% elif st.state.next_stage %}
+                  <form method="post" action="{% url 'kitprogress:set_track' st.id %}" class="flex-grow-1">
+                    {% csrf_token %}
+                    <input type="hidden" name="robot" value="{{ st.state.robot }}">
+                    <input type="hidden" name="stage" value="{{ st.state.next_stage }}">
+                    <button class="btn btn-primary btn-sm w-100">{{ st.state.next_stage }} 시작</button>
+                  </form>
+                {% endif %}
+                <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#trackModal"
+                        data-url="{% url 'kitprogress:set_track' st.id %}" data-name="{{ st.name }}"
+                        data-robot="{{ st.state.robot }}" data-stage="{{ st.state.stage }}">
+                  <i class="bi bi-arrow-left-right"></i> 교구 변경
+                </button>
+              </div>
+              {% if st.state.levelup %}
+                <button type="button" class="btn btn-link btn-sm p-0 mt-1 small" data-bs-toggle="modal" data-bs-target="#trackModal"
+                        data-url="{% url 'kitprogress:set_track' st.id %}" data-name="{{ st.name }}"
+                        data-robot="{{ st.state.levelup.0 }}" data-stage="{{ st.state.levelup.1 }}">
+                  단계업 기록: {{ st.state.levelup_name }}
+                </button>
+              {% endif %}
+              {% if st.last_build %}
+                <div class="small text-muted mt-1">최근: {{ st.last_build.name }} ({{ st.last_build.built_on|date:"n/j" }})</div>
+              {% endif %}
+            {% else %}
+              <div class="text-muted small mt-2">정해진 로봇 교구가 없습니다.</div>
+              <button type="button" class="btn btn-outline-primary btn-sm mt-2 w-100" data-bs-toggle="modal" data-bs-target="#trackModal"
+                      data-url="{% url 'kitprogress:set_track' st.id %}" data-name="{{ st.name }}" data-robot="" data-stage="">
+                <i class="bi bi-robot"></i> 교구 정하기
+              </button>
+            {% endif %}
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  {% empty %}
+    <div class="alert alert-secondary">
+      수강 중인 학생이 없습니다. <a href="{% url 'students:student_detail' institution.id %}">학생관리</a>에서 등록해주세요.
+    </div>
+  {% endfor %}
+</div>
+
+<div class="modal fade" id="doneModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <form method="post" class="modal-content">
+      {% csrf_token %}
+      <input type="hidden" name="robot"><input type="hidden" name="stage"><input type="hidden" name="number">
+      <div class="modal-header">
+        <h5 class="modal-title" data-role="title"></h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="닫기"></button>
+      </div>
+      <div class="modal-body">
+        <div class="fw-semibold mb-1">정확도</div>
+        <div class="btn-group w-100 kp-pick mb-3" role="group">
+          {% for i in "12345" %}
+            <input type="radio" class="btn-check" name="accuracy" id="acc{{ i }}" value="{{ i }}" required>
+            <label class="btn btn-outline-success" for="acc{{ i }}">{{ i }}점</label>
+          {% endfor %}
+        </div>
+        <div class="fw-semibold mb-1">업그레이드</div>
+        <div class="btn-group w-100 kp-pick mb-3" role="group">
+          {% for value, label in upgrade_choices %}
+            <input type="radio" class="btn-check" name="upgrade" id="up{{ value }}" value="{{ value }}" required>
+            <label class="btn btn-outline-primary" for="up{{ value }}">{{ label }}</label>
+          {% endfor %}
+        </div>
+        <label class="fw-semibold mb-1" for="builtOn">완성일</label>
+        <input type="date" class="form-control" id="builtOn" name="built_on" value="{{ today|date:'Y-m-d' }}" max="{{ today|date:'Y-m-d' }}">
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-light" data-bs-dismiss="modal">취소</button>
+        <button type="submit" class="btn btn-success px-4">완성 저장</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="modal fade" id="trackModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <form method="post" class="modal-content">
+      {% csrf_token %}
+      <div class="modal-header">
+        <h5 class="modal-title" data-role="title"></h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="닫기"></button>
+      </div>
+      <div class="modal-body">
+        <label class="form-label" for="trackRobot">교구</label>
+        <select class="form-select mb-3" id="trackRobot" name="robot" required>
+          {% for key, label in kit_choices %}<option value="{{ key }}">{{ label }}</option>{% endfor %}
+        </select>
+        <label class="form-label" for="trackStage">단계</label>
+        <select class="form-select mb-3" id="trackStage" name="stage" required></select>
+        <label class="form-label" for="trackStart">시작할 로봇</label>
+        <select class="form-select" id="trackStart" name="start_number"></select>
+        <div class="form-text">이미 만든 로봇이 있으면 지금 만들 로봇을 고르세요. 앞 번호는 완료로 보고, 순위에는 넣지 않습니다.</div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-light" data-bs-dismiss="modal">취소</button>
+        <button type="submit" class="btn btn-primary px-4">저장</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+{{ stage_data|json_script:"stageData" }}
+{{ model_data|json_script:"modelData" }}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  const stages = JSON.parse(document.getElementById('stageData').textContent);
+  const models = JSON.parse(document.getElementById('modelData').textContent);
+  const robot = document.getElementById('trackRobot');
+  const stage = document.getElementById('trackStage');
+  const start = document.getElementById('trackStart');
+
+  function fillStart() {
+    const list = models[robot.value + '|' + stage.value] ||
+      Array.from({length: 15}, (_, i) => [i + 1, (i + 1) + '번 로봇']);
+    start.replaceChildren(...list.map(([n, name]) => new Option(n + '. ' + name, n)));
+  }
+  function fillStage(selected) {
+    stage.replaceChildren(...(stages[robot.value] || []).map(s => new Option(s, s)));
+    if (selected) stage.value = selected;
+    fillStart();
+  }
+  robot.addEventListener('change', () => fillStage());
+  stage.addEventListener('change', fillStart);
+
+  document.getElementById('trackModal').addEventListener('show.bs.modal', function (e) {
+    const d = e.relatedTarget.dataset;
+    this.querySelector('form').action = d.url;
+    this.querySelector('[data-role=title]').textContent = d.name + ' · 교구 정하기';
+    robot.value = d.robot || robot.options[0].value;
+    fillStage(d.stage);
+  });
+
+  document.getElementById('doneModal').addEventListener('show.bs.modal', function (e) {
+    const d = e.relatedTarget.dataset;
+    const form = this.querySelector('form');
+    form.querySelectorAll('input[type=radio]').forEach(r => r.checked = false);
+    form.action = d.url;
+    ['robot', 'stage', 'number'].forEach(k => form.elements[k].value = d[k]);
+    this.querySelector('[data-role=title]').textContent = d.name + ' · ' + d.title;
+  });
+  document.querySelector('#doneModal form').addEventListener('submit', function () {
+    this.querySelector('[type=submit]').disabled = true;
+  });
+});
+</script>
+{% endblock %}

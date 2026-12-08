@@ -97,6 +97,7 @@ INSTALLED_APPS = [
     'robot_LvUP',
     'students',
     'seating',
+    'kitprogress',
     "blog_auto",
     'pycode',
     'progress',

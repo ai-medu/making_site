@@ -1,0 +1,109 @@
+"""교구 단계 순서, 현재 단계, 다음 로봇 계산"""
+from robot_LvUP.models import LevelUpGuide
+
+from .models import KIT_CHOICES, KIT_NAMES, KitModel, RobotBuild
+
+# 엑스로보는 XB·SD가 4단계, XW가 5단계에 이어지는 과정
+_STAGE_ORDER = {'xrobo': ['1단계', '2단계', '3단계', '4단계', 'XB단계', 'SD단계', '5단계', 'XW단계', '6단계']}
+
+# 로봇 로드맵의 진행 순서 (수업자료 > 로봇 > 로드맵)
+_CONVERT_HINTS = {
+    ('cubo', '4단계'): '올로AI 또는 커넥트로 전환할 수 있습니다',
+    ('olloai', '5단계'): '엑스로보로 전환할 수 있습니다',
+    ('connect', '4단계'): '엑스로보로 전환할 수 있습니다',
+    ('xrobo', '6단계'): '테크닉 또는 큐보 메타로 전환할 수 있습니다',
+}
+
+
+def stage_map():
+    """{교구: [단계, ...]} (진행 순서대로)"""
+    out = {key: [] for key, _ in KIT_CHOICES}
+    for g in LevelUpGuide.objects.filter(robot__in=out).order_by('order', 'id'):
+        if g.stage not in out[g.robot]:
+            out[g.robot].append(g.stage)
+    for robot, stage in KitModel.objects.values_list('robot', 'stage').distinct():
+        if robot in out and stage not in out[robot]:
+            out[robot].append(stage)
+    for robot, order in _STAGE_ORDER.items():
+        out[robot].sort(key=lambda s: order.index(s) if s in order else len(order))
+    return out
+
+
+def model_map():
+    """{(교구, 단계): [(번호, 이름), ...]}"""
+    out = {}
+    for m in KitModel.objects.order_by('number'):
+        out.setdefault((m.robot, m.stage), []).append((m.number, m.name))
+    return out
+
+
+def levelup_stages(institution, students):
+    """단계업관리 기록의 학생별 최근 로봇 교구: {학생id: (교구, 단계)}"""
+    from students.views import _current_guides
+    current = _current_guides(institution, students)
+    guides = {g.id: (g.robot, g.stage) for g in LevelUpGuide.objects.filter(robot__in=KIT_NAMES)}
+    return {sid: guides[info['id']] for sid, info in current.items() if info['id'] in guides}
+
+
+def relink_builds(institution, students):
+    """명단을 다시 올려 연결이 끊긴 기록을 같은 이름·학년·반 학생에게 다시 연결"""
+    orphans = list(RobotBuild.objects.filter(institution=institution, student__isnull=True))
+    if not orphans:
+        return
+    found = {}
+    for st in students:
+        found.setdefault((st.name, st.grade, st.class_name), []).append(st)
+    taken = set(RobotBuild.objects.filter(institution=institution, student__isnull=False)
+                .values_list('student_id', 'robot', 'stage', 'number'))
+    for b in orphans:
+        match = found.get((b.student_name, b.grade, b.class_name), [])
+        if len(match) == 1 and (match[0].id, b.robot, b.stage, b.number) not in taken:
+            b.student = match[0]
+            b.save(update_fields=['student'])
+            taken.add((match[0].id, b.robot, b.stage, b.number))
+
+
+def student_state(track, builds, levelup, models, stages):
+    """학생 한 명의 현재 단계와 다음 로봇.
+    현재 단계: 직접 정한 단계 → 마지막 완성 기록의 단계 → 단계업관리 기록 순으로 정한다."""
+    start = 1
+    if track:
+        robot, stage, start = track.robot, track.stage, track.start_number
+    elif builds:
+        last = max(builds, key=lambda b: (b.built_on, b.id))
+        robot, stage = last.robot, last.stage
+        # 명단을 다시 올려 설정이 사라진 경우: 처음 체크한 번호 앞은 이미 만든 것으로 본다
+        start = min(b.number for b in builds if b.robot == robot and b.stage == stage)
+    elif levelup:
+        robot, stage = levelup
+    else:
+        return None
+
+    listed = models.get((robot, stage), [])
+    done = {b.number for b in builds if b.robot == robot and b.stage == stage}
+    if listed:
+        todo = [(n, name) for n, name in listed if n >= start and n not in done]
+        following = todo[0] if todo else None
+        total = len(listed)
+        passed = len({n for n, _ in listed if n < start or n in done})
+    else:  # 로봇 이름이 아직 등록되지 않은 단계: 번호로만 체크
+        number = start
+        while number in done:
+            number += 1
+        following = (number, f'{number}번 로봇')
+        total = 0
+        passed = number - 1
+
+    order = stages.get(robot, [])
+    next_stage = ''
+    if stage in order and order.index(stage) + 1 < len(order):
+        next_stage = order[order.index(stage) + 1]
+    return {
+        'robot': robot, 'stage': stage, 'robot_name': KIT_NAMES.get(robot, robot),
+        'next': following, 'total': total, 'passed': passed,
+        'percent': round(passed / total * 100) if total else 0,
+        'next_stage': next_stage,
+        'hint': _CONVERT_HINTS.get((robot, stage), ''),
+        'levelup': levelup if levelup and levelup != (robot, stage) else None,
+        'levelup_name': f'{KIT_NAMES.get(levelup[0])} {levelup[1]}' if levelup and levelup != (robot, stage) else '',
+    }

@@ -1,0 +1,247 @@
+from django.contrib import messages
+from django.contrib.admin.views.decorators import staff_member_required
+from django.contrib.auth.decorators import login_required
+from django.db import IntegrityError, transaction
+from django.http import HttpResponseForbidden
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.utils import timezone
+from django.utils.dateparse import parse_date
+from django.views.decorators.http import require_POST
+
+from students.models import Student
+from students.views import _get_accessible_institutions, apply_teacher_filter
+from teachers.models import TeachingInstitution
+
+from . import services, stats
+from .models import KIT_CHOICES, KIT_NAMES, UPGRADE_CHOICES, KitModel, RobotBuild, StudentTrack
+
+
+def _can_manage(user, institution):
+    return user.is_staff or institution.teacher_id == user.id
+
+
+def _active_students(institution):
+    students = list(Student.objects.filter(division__institution=institution)
+                    .exclude(division__division__icontains='미수강').select_related('division', 'kit_track'))
+
+    def number(value):
+        return (0, int(value)) if value.isdigit() else (1, 0)
+
+    students.sort(key=lambda s: (s.division.division, number(s.grade), number(s.class_name), number(s.number), s.name))
+    return students
+
+
+def _state_of(student, stages, models):
+    builds = list(student.robot_builds.all())
+    levelup = services.levelup_stages(student.division.institution, [student]).get(student.id)
+    return services.student_state(getattr(student, 'kit_track', None), builds, levelup, models, stages)
+
+
+@login_required
+def institution_list(request):
+    institutions, teachers, sel_teacher = apply_teacher_filter(request, _get_accessible_institutions(request.user))
+    return render(request, 'kitprogress/institution_list.html', {
+        'institutions': institutions, 'teachers': teachers, 'sel_teacher': sel_teacher,
+    })
+
+
+@login_required
+def board(request, institution_id):
+    """학교별 진도 체크 화면"""
+    institution = get_object_or_404(TeachingInstitution, id=institution_id)
+    if not _can_manage(request.user, institution):
+        return HttpResponseForbidden("접근 권한이 없습니다.")
+
+    students = _active_students(institution)
+    services.relink_builds(institution, students)
+    builds = {}
+    for b in RobotBuild.objects.filter(student__in=students):
+        builds.setdefault(b.student_id, []).append(b)
+    levelups = services.levelup_stages(institution, students)
+    models, stages = services.model_map(), services.stage_map()
+
+    today = timezone.localdate()
+    divisions = {}
+    for st in students:
+        mine = builds.get(st.id, [])
+        st.state = services.student_state(getattr(st, 'kit_track', None), mine, levelups.get(st.id), models, stages)
+        st.month_count = sum(1 for b in mine if (b.built_on.year, b.built_on.month) == (today.year, today.month))
+        st.last_build = max(mine, key=lambda b: (b.built_on, b.id)) if mine else None
+        divisions.setdefault(st.division.division, []).append(st)
+
+    return render(request, 'kitprogress/board.html', {
+        'institution': institution,
+        'divisions': divisions.items(),
+        'today': today,
+        'upgrade_choices': UPGRADE_CHOICES,
+        'kit_choices': KIT_CHOICES,
+        'stage_data': stages,
+        'model_data': {f'{robot}|{stage}': items for (robot, stage), items in models.items()},
+    })
+
+
+def _back(student):
+    return redirect(reverse('kitprogress:board', args=[student.division.institution_id]) + f'#s{student.id}')
+
+
+def _student_for(request, student_id):
+    student = get_object_or_404(Student.objects.select_related('division__institution'), id=student_id)
+    return student if _can_manage(request.user, student.division.institution) else None
+
+
+@require_POST
+@login_required
+def complete(request, student_id):
+    """다음 로봇 완성 체크"""
+    student = _student_for(request, student_id)
+    if not student:
+        return HttpResponseForbidden("접근 권한이 없습니다.")
+
+    state = _state_of(student, services.stage_map(), services.model_map())
+    # 화면에 보였던 로봇과 지금 차례가 다르면(두 번 누름, 다른 기기에서 체크) 저장하지 않는다
+    expected = (request.POST.get('robot'), request.POST.get('stage'), request.POST.get('number'))
+    if not state or not state['next'] or expected != (state['robot'], state['stage'], str(state['next'][0])):
+        messages.warning(request, f"{student.name} 학생의 진도가 이미 바뀌었습니다. 다시 확인해주세요.")
+        return _back(student)
+
+    accuracy = request.POST.get('accuracy', '')
+    upgrade = request.POST.get('upgrade', '')
+    if accuracy not in ('1', '2', '3', '4', '5') or upgrade not in ('0', '1', '2', '3'):
+        messages.error(request, "정확도와 업그레이드를 선택해주세요.")
+        return _back(student)
+    today = timezone.localdate()
+    try:
+        built_on = parse_date(request.POST.get('built_on', '')) or today
+    except ValueError:
+        built_on = today
+    built_on = min(built_on, today)
+
+    number, name = state['next']
+    try:
+        with transaction.atomic():
+            RobotBuild.objects.create(
+                institution=student.division.institution, student=student, student_name=student.name,
+                grade=student.grade, class_name=student.class_name, division=student.division.division,
+                robot=state['robot'], stage=state['stage'], number=number, name=name,
+                built_on=built_on, accuracy=int(accuracy), upgrade=int(upgrade), checked_by=request.user,
+            )
+            if not hasattr(student, 'kit_track'):
+                StudentTrack.objects.create(student=student, robot=state['robot'], stage=state['stage'])
+    except IntegrityError:
+        messages.warning(request, f"{student.name} 학생의 {name}은(는) 이미 체크되어 있습니다.")
+        return _back(student)
+    messages.success(request, f"{student.name} 학생 '{name}' 완성 체크했습니다.")
+    return _back(student)
+
+
+@require_POST
+@login_required
+def set_track(request, student_id):
+    """교구·단계 정하기 (시작, 다음 단계, 교구 전환)"""
+    student = _student_for(request, student_id)
+    if not student:
+        return HttpResponseForbidden("접근 권한이 없습니다.")
+    robot = request.POST.get('robot', '')
+    stage = request.POST.get('stage', '')
+    start = request.POST.get('start_number', '1')
+    if stage not in services.stage_map().get(robot, []):
+        messages.error(request, "교구와 단계를 선택해주세요.")
+        return _back(student)
+    StudentTrack.objects.update_or_create(student=student, defaults={
+        'robot': robot, 'stage': stage,
+        'start_number': min(max(int(start), 1), 200) if start.isdecimal() else 1,
+    })
+    messages.success(request, f"{student.name} 학생을 {KIT_NAMES[robot]} {stage}(으)로 정했습니다.")
+    return _back(student)
+
+
+@login_required
+def student_history(request, student_id):
+    student = _student_for(request, student_id)
+    if not student:
+        return HttpResponseForbidden("접근 권한이 없습니다.")
+    institution = student.division.institution
+    builds = list(student.robot_builds.all())
+
+    months = []
+    for ym in sorted({b.built_on.strftime('%Y-%m') for b in builds}, reverse=True)[:6]:
+        first, after, _ = stats.month_range(ym, timezone.localdate())
+        row = next((r for r in stats.monthly_stats([institution.id], first, after) if r['student_id'] == student.id), None)
+        if row:
+            months.append({'month': ym, **row})
+
+    return render(request, 'kitprogress/student_history.html', {
+        'student': student, 'institution': institution, 'builds': builds, 'months': months,
+        'state': _state_of(student, services.stage_map(), services.model_map()),
+    })
+
+
+@require_POST
+@login_required
+def delete_build(request, build_id):
+    """잘못 체크한 기록 취소"""
+    build = get_object_or_404(RobotBuild.objects.select_related('institution'), id=build_id)
+    if not _can_manage(request.user, build.institution):
+        return HttpResponseForbidden("접근 권한이 없습니다.")
+    student_id = build.student_id
+    build.delete()
+    messages.success(request, f"'{build.name}' 완성 체크를 취소했습니다.")
+    if student_id:
+        return redirect('kitprogress:student_history', student_id=student_id)
+    return redirect('kitprogress:board', institution_id=build.institution_id)
+
+
+@login_required
+def ranking(request):
+    """월간 보상 대상: 빠른 학생·정확한 학생·업그레이드 많이 한 학생·집중력"""
+    accessible = _get_accessible_institutions(request.user)
+    institutions = list(accessible)
+    selected = request.GET.get('institution', '')
+    chosen = next((i for i in institutions if str(i.id) == selected), None)
+    ids = [chosen.id] if chosen else [i.id for i in institutions]
+    first, after, month = stats.month_range(request.GET.get('month', ''), timezone.localdate())
+    rows = stats.monthly_stats(ids, first, after)
+    rows.sort(key=lambda r: (r['institution'].name, r['division'], -r['count'], r['name']))
+
+    boards = [
+        {'title': '빨리 만드는 학생', 'icon': 'bi-lightning-charge-fill', 'color': 'warning', 'unit': '개/수업',
+         'items': stats.top(rows, 'rate', stats.MIN_BUILDS)},
+        {'title': '정확한 학생', 'icon': 'bi-bullseye', 'color': 'success', 'unit': '점',
+         'items': stats.top(rows, 'accuracy', stats.MIN_BUILDS)},
+        {'title': '업그레이드 많이 한 학생', 'icon': 'bi-tools', 'color': 'primary', 'unit': '점',
+         'items': stats.top(rows, 'upgrade')},
+        {'title': '집중력 좋은 학생', 'icon': 'bi-eye-fill', 'color': 'danger', 'unit': '점',
+         'items': stats.top(rows, 'focus', stats.MIN_BUILDS)},
+    ]
+    return render(request, 'kitprogress/ranking.html', {
+        'institutions': institutions, 'chosen': chosen, 'month': month,
+        'boards': boards, 'rows': rows, 'min_builds': stats.MIN_BUILDS,
+    })
+
+
+@staff_member_required
+def curriculum(request):
+    """교구·단계별 로봇 이름 등록 (관리자)"""
+    stages = services.stage_map()
+    robot = request.POST.get('robot') or request.GET.get('robot') or 'connect'
+    if robot not in stages:
+        robot = 'connect'
+
+    if request.method == 'POST':
+        stage = request.POST.get('stage', '').strip()[:30]
+        if stage:
+            names = [line.strip()[:80] for line in request.POST.get('names', '').splitlines() if line.strip()][:200]
+            with transaction.atomic():
+                KitModel.objects.filter(robot=robot, stage=stage).delete()
+                KitModel.objects.bulk_create(
+                    KitModel(robot=robot, stage=stage, number=i, name=name) for i, name in enumerate(names, 1))
+            messages.success(request, f"{KIT_NAMES[robot]} {stage} 로봇 {len(names)}개를 저장했습니다.")
+        return redirect(f"{reverse('kitprogress:curriculum')}?robot={robot}")
+
+    models = services.model_map()
+    blocks = [{'stage': s, 'names': '\n'.join(n for _, n in models.get((robot, s), [])),
+               'count': len(models.get((robot, s), []))} for s in stages[robot]]
+    return render(request, 'kitprogress/curriculum.html', {
+        'robot': robot, 'robot_name': KIT_NAMES[robot], 'kit_choices': KIT_CHOICES, 'blocks': blocks,
+    })

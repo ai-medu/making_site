@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="container mt-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h4 class="mb-0"><i class="bi bi-list-check me-2"></i>진도관리</h4>
+    <div class="d-flex gap-2">
+      <a href="{% url 'kitprogress:ranking' %}" class="btn btn-warning btn-sm"><i class="bi bi-trophy me-1"></i>월간 순위</a>
+      {% if request.user.is_staff %}
+        <a href="{% url 'kitprogress:curriculum' %}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-list-ol me-1"></i>로봇 목록</a>
+      {% endif %}
+    </div>
+  </div>
+  <p class="text-muted small mb-3">진도를 체크할 학교를 선택하세요.</p>
+
+  {% include "students/_teacher_filter.html" %}
+
+  {% if institutions %}
+    <div class="row mt-3">
+      {% for inst in institutions %}
+        <div class="col-12 col-sm-6 col-lg-3 mb-3">
+          <div class="card shadow-sm h-100">
+            <div class="card-body text-center">
+              <h5 class="card-title mb-2">{{ inst.name }}</h5>
+              <p class="text-muted small">{{ inst.program }}</p>
+              <a href="{% url 'kitprogress:board' inst.id %}" class="btn btn-outline-success btn-sm">
+                진도 체크 <i class="bi bi-arrow-right"></i>
+              </a>
+            </div>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="alert alert-secondary mt-3">등록된 출강장소가 없습니다.</div>
+  {% endif %}
+</div>
+{% endblock %}
