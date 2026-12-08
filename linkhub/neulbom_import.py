@@ -13,6 +13,7 @@ from django.shortcuts import render
 from django.utils import timezone
 
 from .models import CollectedPost, SourceSite
+from .school_location import clean_school_name, fill_in_background, post_area
 
 HUB = "https://neulbomhub.kosac.re.kr"
 FILE_PREFIX = HUB + "/hmpg/comm/file/fileDownLoad.do?"
@@ -76,6 +77,7 @@ def _save(request):
     CollectedPost.objects.filter(source=source, is_new=True, collected_at__date__lt=today).update(is_new=False)
 
     created_count = updated_count = skipped = 0
+    schools = set()
     saved = {"gwangju": 0, "jeonnam": 0}
     for item in items:
         cleaned = _clean(item, today)
@@ -83,6 +85,7 @@ def _save(request):
             skipped += 1
             continue
         mng_no, defaults = cleaned
+        schools.add((post_area(defaults["region"]), clean_school_name(defaults["school_name"])))
         _, created = CollectedPost.objects.update_or_create(source=source, mng_no=mng_no, defaults=defaults)
         saved["jeonnam" if "(전남)" in defaults["region"] else "gwangju"] += 1
         if created:
@@ -90,6 +93,7 @@ def _save(request):
         else:
             updated_count += 1
 
+    fill_in_background(schools)   # 새 학교의 구·동 위치
     return JsonResponse({"ok": True, "created": created_count, "updated": updated_count, "skipped": skipped, **saved})
 
 

@@ -183,98 +183,38 @@
         font-size: 1.05rem;
     }
 
-    .program-group-card {
-        padding: 1.6rem 1.7rem;
-        border-radius: 26px;
-        background: rgba(255, 255, 255, 0.92);
-        border: 1px solid rgba(191, 219, 254, 0.9);
-        box-shadow: 0 18px 36px rgba(15, 23, 42, 0.08);
-        text-align: left;
-    }
-
-    .program-group-header {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        gap: 0.75rem;
-        margin-bottom: 1rem;
-        padding-bottom: 0.9rem;
-        border-bottom: 1px solid #e2e8f0;
-    }
-
-    .program-group-title {
-        font-size: 1.1rem;
-        font-weight: 800;
-        color: #0f172a;
-        letter-spacing: -0.03em;
-        display: inline-flex;
-        align-items: center;
-        gap: 0.65rem;
-    }
-
-    .program-group-title i {
-        color: #2563eb;
-    }
-
-    .program-group-count {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        min-width: 2rem;
-        height: 2rem;
-        padding: 0 0.65rem;
-        border-radius: 999px;
-        background: rgba(37, 99, 235, 0.10);
-        color: #2563eb;
-        font-size: 0.82rem;
-        font-weight: 800;
-    }
-
-    .program-group-list {
+    .field-count-grid {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 0.85rem;
+        gap: 1rem;
+        max-width: 640px;
+        margin: 0 auto;
     }
 
-    .program-group-item {
-        display: flex;
-        align-items: center;
-        gap: 0.8rem;
-        padding: 0.9rem 1rem;
-        border-radius: 18px;
-        background: #f8fbff;
-        border: 1px solid #e2ecf8;
+    .field-count, .info-card {
+        border-radius: 24px;
+        background: #fff;
+        border: 1px solid rgba(191, 219, 254, 0.9);
+        box-shadow: 0 18px 36px rgba(15, 23, 42, 0.08);
     }
 
-    .program-group-icon {
-        width: 42px;
-        height: 42px;
-        border-radius: 14px;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        background: linear-gradient(135deg, #dbeafe, #bfdbfe);
-        color: #1d4ed8;
-        font-size: 1.1rem;
-        flex: 0 0 auto;
-    }
+    .field-count { padding: 2rem .75rem; word-break: keep-all; }
+    .field-count i { font-size: 2rem; color: #2563eb; }
+    .field-count strong { display: block; font-size: clamp(2.6rem, 8vw, 3.8rem); font-weight: 900; color: #0f172a; line-height: 1.2; }
+    .field-count strong small { font-size: 1.2rem; font-weight: 800; margin-left: .2rem; }
+    .field-count span { color: #64748b; font-weight: 700; }
 
-    .program-group-school {
-        color: #0f172a;
-        font-weight: 700;
-        margin-bottom: 0.15rem;
-    }
+    .info-card { height: 100%; padding: 1.6rem 1.4rem; text-align: left; word-break: keep-all; }
+    .info-card .about-feature-icon { margin-bottom: 1rem; }
+    .info-card h5 { font-weight: 800; color: #0f172a; margin-bottom: .6rem; }
+    .info-card p { color: #475569; font-size: .93rem; line-height: 1.7; margin-bottom: .9rem; }
+    .kit-list { display: flex; flex-wrap: wrap; gap: .4rem; padding: 0; margin: 0; list-style: none; }
+    .kit-list li { padding: .28rem .7rem; border-radius: 999px; background: #eff6ff; color: #1d4ed8; font-size: .82rem; font-weight: 700; }
 
-    .program-group-meta {
-        color: #64748b;
-        font-size: 0.9rem;
-    }
-
-    @media (max-width: 991.98px) {
-        .program-group-list {
-            grid-template-columns: 1fr;
-        }
-    }
+    .benefit-list { padding: 0; margin: 0; list-style: none; }
+    .benefit-list li { display: flex; gap: .7rem; padding: .7rem 0; border-top: 1px solid #eef2f7; color: #475569; font-size: .93rem; line-height: 1.6; }
+    .benefit-list li i { color: #2563eb; font-size: 1.15rem; }
+    .benefit-list b { display: block; color: #0f172a; }
 
     .about-section {
         position: relative;
@@ -511,55 +451,98 @@
 <section id="field" class="field-section">
     <div class="container text-center">
         <h2 class="section-title"><i class="bi bi-geo-alt text-primary me-2"></i>출강 안내</h2>
-        <p class="field-lead">메듀사의 전문 강사진이 운영 중인 출강 프로그램을 한눈에 확인하세요. 프로그램별로 현재 진행 중인 기관을 묶어 보여드려 운영 현황을 더 쉽게 파악할 수 있습니다.</p>
-        
-        <div class="row g-4">
-            {% if institutions_by_program %}
-                {% for program_name, program_institutions in institutions_by_program.items %}
-                <div class="col-12">
-                    <div class="program-group-card">
-                    <div class="program-group-header">
-                            <div class="program-group-title">
-                                {% if program_name == '과학' %}
-                                <i class="bi bi-atom"></i>
-                                {% elif program_name == '창의수학' %}
-                                <i class="bi bi-calculator"></i>
-                                {% elif program_name == '로봇코딩' %}
-                                <i class="bi bi-robot"></i>
-                                {% elif program_name == '코딩' %}
-                                <i class="bi bi-code-slash"></i>
-                                {% elif program_name == '3D' %}
-                                <i class="bi bi-bounding-box"></i>
-                                {% else %}
-                                <i class="bi bi-grid-1x2"></i>
-                                {% endif %}
-                                <span>{{ program_name }}</span>
-                            </div>
-                            <span class="program-group-count">{{ program_institutions|length }}</span>
-                        </div>
-                        <div class="program-group-list">
-                            {% for inst in program_institutions %}
-                            <div class="program-group-item">
-                                <div class="program-group-icon"><i class="bi bi-building"></i></div>
-                                <div>
-                                    <div class="program-group-school">{{ inst.school.name|default:inst.name }}</div>
-                                    <div class="program-group-meta">{{ inst.program }}</div>
-                                </div>
-                            </div>
-                            {% endfor %}
-                        </div>
-                    </div>
-                </div>
-                {% endfor %}
-            {% else %}
-                <div class="col-12">
-                    <p class="text-muted">현재 활동 중인 기관 정보를 불러올 수 없습니다.</p>
-                </div>
-            {% endif %}
+        <p class="field-lead">메듀사의 전문 강사진이 학교와 기관에서 융합교육 수업을 진행하고 있습니다.</p>
+
+        <div class="field-count-grid">
+            <div class="field-count">
+                <i class="bi bi-people-fill"></i>
+                <strong>{{ teacher_count }}<small>명</small></strong>
+                <span>활동 중인 강사진</span>
+            </div>
+            <div class="field-count">
+                <i class="bi bi-building"></i>
+                <strong>{{ place_count }}<small>곳</small></strong>
+                <span>출강 중인 학교·기관</span>
+            </div>
         </div>
-        
+    </div>
+</section>
+
+<!-- 프로그램별 교구 -->
+<section id="programs">
+    <div class="container text-center">
+        <h2 class="section-title"><i class="bi bi-box-seam text-primary me-2"></i>프로그램별 활용 교구</h2>
+        <div class="row g-4">
+            <div class="col-lg-3 col-md-6">
+                <div class="info-card">
+                    <div class="about-feature-icon blue"><i class="bi bi-robot"></i></div>
+                    <h5>로봇·코딩</h5>
+                    <p>로봇을 직접 조립하고 코딩으로 움직이며, 단계(Lv)별로 실력을 쌓습니다.</p>
+                    <ul class="kit-list"><li>올로AI</li><li>커넥트</li><li>엑스로보</li></ul>
+                </div>
+            </div>
+            <div class="col-lg-3 col-md-6">
+                <div class="info-card">
+                    <div class="about-feature-icon emerald"><i class="bi bi-eyedropper"></i></div>
+                    <h5>과학·생명과학</h5>
+                    <p>실험 키트로 과학 원리와 생명 현상을 직접 관찰하고 탐구합니다.</p>
+                    <ul class="kit-list"><li>벼리아이 실험과학</li><li>벼리아이 생명과학</li></ul>
+                </div>
+            </div>
+            <div class="col-lg-3 col-md-6">
+                <div class="info-card">
+                    <div class="about-feature-icon indigo"><i class="bi bi-puzzle"></i></div>
+                    <h5>창의수학</h5>
+                    <p>보드게임과 조작 교구로 놀이하며 수와 도형의 원리, 사고력을 키웁니다.</p>
+                    <ul class="kit-list"><li>창의와날개</li><li>칠교판</li><li>만칼라</li><li>스도쿠</li></ul>
+                </div>
+            </div>
+            <div class="col-lg-3 col-md-6">
+                <div class="info-card">
+                    <div class="about-feature-icon rose"><i class="bi bi-pen"></i></div>
+                    <h5>3D펜</h5>
+                    <p>3D펜으로 입체 작품을 만들며 공간 감각과 표현력을 기릅니다.</p>
+                    <ul class="kit-list"><li>펜톡 교재</li><li>필라멘트·재료</li></ul>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- 강사 혜택 -->
+<section id="benefits" class="field-section">
+    <div class="container text-center">
+        <h2 class="section-title"><i class="bi bi-gift text-primary me-2"></i>강사 혜택</h2>
+        <p class="field-lead">수업 준비와 행정 업무는 줄이고, 수업에 집중할 수 있도록 돕습니다.</p>
+        <div class="row g-4 justify-content-center">
+            <div class="col-lg-6">
+                <div class="info-card">
+                    <h5><i class="bi bi-person-check text-primary me-2"></i>가입 강사</h5>
+                    <ul class="benefit-list">
+                        <li><i class="bi bi-megaphone"></i><div><b>모집공고 한눈에</b>늘봄허브·교육지원청 공고를 모아 보고, 접수한 학교를 체크합니다.</div></li>
+                        <li><i class="bi bi-journal-richtext"></i><div><b>수업 자료 제공</b>로봇·과학·창의수학·3D펜·코딩 등 분야별 자료와 연간계획서를 이용합니다.</div></li>
+                        <li><i class="bi bi-people"></i><div><b>학생 관리</b>학생 명단, 자리 배치, 단계업, 평가통지서를 한곳에서 관리합니다.</div></li>
+                        <li><i class="bi bi-award"></i><div><b>이력·자격 관리</b>출강장소, 학력, 경력, 자격증을 정리하고 늘봄허브 서류 준비에 활용합니다.</div></li>
+                    </ul>
+                </div>
+            </div>
+            <div class="col-lg-6">
+                <div class="info-card">
+                    <h5><i class="bi bi-box-seam text-primary me-2"></i>교구 거래 강사 <span class="badge bg-primary ms-1">추가 혜택</span></h5>
+                    <ul class="benefit-list">
+                        <li><i class="bi bi-truck"></i><div><b>간편한 교구 출고</b>택배·센터수령으로 신청하고, 지난달 수량 그대로 복제해 등록합니다.</div></li>
+                        <li><i class="bi bi-file-earmark-text"></i><div><b>견적서 자동 작성</b>출고 내역으로 견적서를 만들어 학교에 바로 이메일로 보냅니다.</div></li>
+                        <li><i class="bi bi-receipt"></i><div><b>세금계산서·증빙서류 지원</b>세금계산서 발행과 증빙서류 발송을 메듀랩이 처리합니다.</div></li>
+                        <li><i class="bi bi-bell"></i><div><b>놓치지 않는 알림</b>견적서 발행일과 교구 출고 완료를 알려드립니다.</div></li>
+                    </ul>
+                </div>
+            </div>
+        </div>
         <div class="mt-4">
-            <a href="{% url 'linkhub:post_hub' %}?area=gwangju" class="btn btn-outline-primary">전체 모집 공고 보기</a>
+            {% if not request.user.is_authenticated %}
+            <a href="{% url 'signup' %}" class="btn btn-primary px-4">강사 회원가입</a>
+            {% endif %}
+            <a href="{% url 'linkhub:post_hub' %}?area=gwangju" class="btn btn-outline-primary px-4">모집 공고 보기</a>
         </div>
     </div>
 </section>

@@ -136,13 +136,14 @@
               <span class="hub-status hub-status-{{ group.first.status_tone }}">{{ group.first.status_label }}</span>
             {% endif %}
             {% if group.has_new %}<span class="hub-new">NEW</span>{% endif %}
+            {% if group.applied %}<span class="badge bg-primary hub-applied"><i class="bi bi-check-lg"></i> 접수</span>{% else %}<span class="badge bg-primary hub-applied d-none"><i class="bi bi-check-lg"></i> 접수</span>{% endif %}
           </span>
           <span class="hub-meta">
             {% if group.same_period %}
               <span><i class="bi bi-calendar3"></i> 접수 {{ group.first.period_text }}</span>
               {% if group.first.dday %}<span class="hub-dday">{{ group.first.dday }}</span>{% endif %}
             {% endif %}
-            <span><i class="bi bi-geo-alt"></i> {{ group.first.region_short|default:"지역 없음" }}</span>
+            <span><i class="bi bi-geo-alt"></i> {% if group.location %}{{ group.location }}{% else %}{{ group.first.region_short|default:"지역 없음" }}{% endif %}</span>
             {% if group.student_count != "-" %}<span><i class="bi bi-people"></i> 학생 {{ group.student_count }}</span>{% endif %}
           </span>
         </span>
@@ -176,6 +177,40 @@
   </nav>
   {% endif %}
 </div>
+
+{% if show_apply %}
+<script>
+// 학교접수 체크/해제
+document.addEventListener("click", async function (e) {
+    const button = e.target.closest(".js-school-apply");
+    if (!button) return;
+    const next = button.dataset.applied !== "1";
+    if (!next && !confirm("접수 체크를 해제할까요?")) return;
+    button.disabled = true;
+    try {
+        const res = await fetch(button.dataset.url, {
+            method: "POST",
+            headers: { "X-CSRFToken": "{{ csrf_token }}", "Content-Type": "application/x-www-form-urlencoded" },
+            body: "applied=" + (next ? "1" : "0"),
+        });
+        const data = await res.json();
+        if (!data.ok) throw new Error(data.error);
+        button.dataset.applied = data.applied ? "1" : "0";
+        button.setAttribute("aria-pressed", String(data.applied));
+        button.classList.toggle("btn-primary", data.applied);
+        button.classList.toggle("btn-outline-secondary", !data.applied);
+        button.querySelector("i").className = "bi " + (data.applied ? "bi-check-square-fill" : "bi-square");
+        button.querySelector("span").textContent = data.applied ? "접수완료" : "학교접수";
+        const card = button.closest("section.hub-card");
+        card?.querySelector(".hub-applied")?.classList.toggle("d-none", !card.querySelector('.js-school-apply[data-applied="1"]'));
+    } catch (error) {
+        alert("저장하지 못했습니다. 새로고침한 뒤 다시 눌러 주세요.");
+    } finally {
+        button.disabled = false;
+    }
+});
+</script>
+{% endif %}
 
 <script>
 document.addEventListener("DOMContentLoaded", function () {

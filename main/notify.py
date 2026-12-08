@@ -14,7 +14,7 @@ from .models import Notification, TelegramBot, TelegramLink
 logger = logging.getLogger(__name__)
 KEEP_DAYS = 90
 # 품목마다 반복 저장되는 알림만 안 읽은 것 하나로 합침
-MERGE_KINDS = ("release", "shipped", "quote")
+MERGE_KINDS = ("release", "shipped", "quote", "school_apply")
 
 
 class TelegramError(Exception):

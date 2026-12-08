@@ -249,3 +249,27 @@ def post_is_expired(post_date_str, collected_on=None, config=None, today=None):
     else:
         days = config.expire_deadline_days if is_end else config.expire_no_deadline_days
     return (today - d).days > days
+
+
+class SchoolLocation(models.Model):
+    """학교 위치(구·동). NEIS 학교기본정보에서 한 번 가져와 저장."""
+    area = models.CharField("지역", max_length=4)          # 광주 / 전남
+    school_name = models.CharField("학교명", max_length=150)
+    location = models.CharField("위치", max_length=60, blank=True)
+
+    class Meta:
+        unique_together = ("area", "school_name")
+
+
+class SchoolApply(models.Model):
+    """강사의 '학교접수' 체크. 공고가 삭제 후 다시 수집돼도 남도록 공고번호로 저장."""
+    user = models.ForeignKey("auth.User", on_delete=models.CASCADE, related_name="school_applies")
+    post_key = models.CharField(max_length=255, db_index=True)
+    school_name = models.CharField(max_length=150, blank=True)
+    title = models.CharField(max_length=300, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ("user", "post_key")
+        verbose_name = "학교접수 체크"
+        verbose_name_plural = "학교접수 체크"

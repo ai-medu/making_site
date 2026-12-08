@@ -20,6 +20,7 @@
         {% if post.period_text %}<span><i class="bi bi-calendar3"></i> {{ post.period_text }}</span>{% endif %}
         {% if post.dday %}<span class="hub-dday">{{ post.dday }}</span>{% endif %}
       {% endif %}
+      {% if post.applicants %}<span class="text-primary fw-semibold"><i class="bi bi-person-check"></i> 접수 {{ post.applicants|join:", " }}</span>{% endif %}
       {% if post.weekday_badges %}
         <span>수업</span><span class="hub-days">{{ post.weekday_badges|safe }}</span>
       {% endif %}
@@ -27,6 +28,12 @@
   </div>
 
   <div class="hub-post-actions">
+    {% if show_apply %}
+      <button type="button" class="btn btn-sm js-school-apply {% if post.applied %}btn-primary{% else %}btn-outline-secondary{% endif %}"
+              data-url="{% url 'linkhub:apply_toggle' post.id %}" data-applied="{% if post.applied %}1{% else %}0{% endif %}" aria-pressed="{% if post.applied %}true{% else %}false{% endif %}">
+        <i class="bi {% if post.applied %}bi-check-square-fill{% else %}bi-square{% endif %}"></i> <span>{% if post.applied %}접수완료{% else %}학교접수{% endif %}</span>
+      </button>
+    {% endif %}
     {% for f in post.attachment_urls %}
       <a href="{{ f.url }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-success" title="{{ f.name }}">
         <i class="bi bi-download"></i> 공고문{% if post.attachment_urls|length > 1 %} {{ forloop.counter }}{% endif %}

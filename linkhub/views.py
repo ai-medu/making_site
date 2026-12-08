@@ -30,6 +30,10 @@ from django.core.paginator import Paginator
 from django.shortcuts import render
 from django.utils import timezone
 from teachers.models import TeachingInstitution
+from main.notify import display_name
+from .models import SchoolApply, SchoolLocation
+from .school_apply import apply_key, can_apply
+from .school_location import post_area
 
 from .constants import (
     DEPARTMENT_KEYWORD_MAP,
@@ -230,6 +234,21 @@ def post_hub(request):
 
     grouped_posts = []
 
+    locations = {(row.area, row.school_name): row.location for row in SchoolLocation.objects.all()}
+
+    # 학교접수 체크 (강사: 내 체크, 관리자: 누가 접수했는지)
+    show_apply = can_apply(request.user)
+    mine, applicants = set(), defaultdict(list)
+    if show_apply:
+        keys = [apply_key(p) for p in posts]
+        for row in SchoolApply.objects.filter(post_key__in=keys).select_related("user").order_by("created_at"):
+            if row.user_id == request.user.id:
+                mine.add(row.post_key)
+            applicants[row.post_key].append(display_name(row.user))
+    for p in posts:
+        p.applied = apply_key(p) in mine
+        p.applicants = applicants.get(apply_key(p), []) if request.user.is_staff else []
+
     for school_name, plist in grouped.items():
         student_count = "-"
 
@@ -243,6 +262,8 @@ def post_hub(request):
         grouped_posts.append({
             "school": school_name,
             "student_count": student_count,
+            "location": locations.get((post_area(plist[0].region), school_name), ""),
+            "applied": any(p.applied for p in plist),
             "posts": plist,
             "first": first,
             "same_period": len({p.post_date for p in plist}) == 1,
@@ -290,6 +311,7 @@ def post_hub(request):
         )
 
     return render(request, "linkhub/post_hub.html", {
+        "show_apply": show_apply,
         "groups": page_obj,
         "page_obj": page_obj,
         "sources": sources, 
