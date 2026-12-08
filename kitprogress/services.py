@@ -66,9 +66,9 @@ def relink_builds(institution, students):
 def student_state(track, builds, levelup, models, stages):
     """학생 한 명의 현재 단계와 다음 로봇.
     현재 단계: 직접 정한 단계 → 마지막 완성 기록의 단계 → 단계업관리 기록 순으로 정한다."""
-    start = 1
+    start, picked = 1, None
     if track:
-        robot, stage, start = track.robot, track.stage, track.start_number
+        robot, stage, start, picked = track.robot, track.stage, track.start_number, track.current_number
     elif builds:
         last = max(builds, key=lambda b: (b.built_on, b.id))
         robot, stage = last.robot, last.stage
@@ -80,19 +80,20 @@ def student_state(track, builds, levelup, models, stages):
         return None
 
     listed = models.get((robot, stage), [])
-    done = {b.number for b in builds if b.robot == robot and b.stage == stage}
-    if listed:
-        todo = [(n, name) for n, name in listed if n >= start and n not in done]
-        following = todo[0] if todo else None
-        total = len(listed)
-        passed = len({n for n, _ in listed if n < start or n in done})
-    else:  # 로봇 이름이 아직 등록되지 않은 단계: 번호로만 체크
-        number = start
-        while number in done:
-            number += 1
-        following = (number, f'{number}번 로봇')
-        total = 0
-        passed = number - 1
+    here = [b for b in builds if b.robot == robot and b.stage == stage]
+    done = {b.number for b in here}
+    last = max(here, key=lambda b: (b.built_on, b.id)).number if here else 0
+    # 로봇 이름이 아직 등록되지 않은 단계는 번호로만 체크
+    numbered = listed or [(n, f'{n}번 로봇') for n in range(1, max(done | {start, picked or 1}) + 11)]
+    todo = [(n, name) for n, name in numbered if n >= start and n not in done]
+    # 직접 고른 로봇 → 마지막에 만든 로봇의 다음 → 건너뛴 로봇 순서
+    following = (next((item for item in numbered if item[0] == picked and picked not in done), None)
+                 or next((item for item in todo if item[0] > last), None)
+                 or (todo[0] if todo else None))
+    finished = {n for n, _ in numbered if n in done or (n < start and not (following and n == following[0]))}
+    total = len(listed)
+    passed = len(finished)
+    choices = [{'number': n, 'name': name, 'done': n in done} for n, name in numbered]
 
     order = stages.get(robot, [])
     next_stage = ''
@@ -100,7 +101,7 @@ def student_state(track, builds, levelup, models, stages):
         next_stage = order[order.index(stage) + 1]
     return {
         'robot': robot, 'stage': stage, 'robot_name': KIT_NAMES.get(robot, robot),
-        'next': following, 'total': total, 'passed': passed,
+        'next': following, 'total': total, 'passed': passed, 'choices': choices,
         'percent': round(passed / total * 100) if total else 0,
         'next_stage': next_stage,
         'hint': _CONVERT_HINTS.get((robot, stage), ''),

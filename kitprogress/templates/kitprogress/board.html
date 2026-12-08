@@ -12,7 +12,10 @@
 <div class="container mt-4">
   <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
     <h4 class="mb-0"><i class="bi bi-list-check me-2"></i>{{ institution.name }} 진도</h4>
-    <div class="d-flex gap-2">
+    <div class="d-flex flex-wrap gap-2">
+      {% if request.user.is_staff %}
+        <a href="{% url 'kitprogress:curriculum' %}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-list-ol me-1"></i>로봇 목록</a>
+      {% endif %}
       <a href="{% url 'kitprogress:ranking' %}?institution={{ institution.id }}" class="btn btn-warning btn-sm"><i class="bi bi-trophy me-1"></i>월간 순위</a>
       <a href="{% url 'kitprogress:institution_list' %}" class="btn btn-outline-secondary btn-sm">학교 목록</a>
     </div>
@@ -42,7 +45,16 @@
               {% endif %}
 
               {% if st.state.next %}
-                <div class="kp-next mt-2">{{ st.state.next.0 }}. {{ st.state.next.1 }}</div>
+                <form method="post" action="{% url 'kitprogress:pick_robot' st.id %}" class="mt-2">
+                  {% csrf_token %}
+                  <input type="hidden" name="robot" value="{{ st.state.robot }}">
+                  <input type="hidden" name="stage" value="{{ st.state.stage }}">
+                  <select name="number" class="form-select kp-next" aria-label="{{ st.name }} 지금 만드는 로봇" autocomplete="off" onchange="this.form.submit()">
+                    {% for c in st.state.choices %}
+                      <option value="{{ c.number }}" {% if c.number == st.state.next.0 %}selected{% endif %} {% if c.done %}disabled{% endif %}>{{ c.number }}. {{ c.name }}{% if c.done %} ✓{% endif %}</option>
+                    {% endfor %}
+                  </select>
+                </form>
               {% else %}
                 <div class="kp-next mt-2 text-success"><i class="bi bi-trophy-fill"></i> {{ st.state.stage }} 완료!</div>
                 {% if st.state.hint %}<div class="small text-warning-emphasis">{{ st.state.hint }}</div>{% endif %}

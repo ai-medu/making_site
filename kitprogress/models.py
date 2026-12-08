@@ -34,6 +34,7 @@ class StudentTrack(models.Model):
     robot = models.CharField("교구", max_length=20, choices=KIT_CHOICES)
     stage = models.CharField("단계", max_length=30)
     start_number = models.PositiveIntegerField("시작 로봇 번호", default=1)
+    current_number = models.PositiveIntegerField("지금 만드는 로봇 번호", null=True, blank=True)  # 순서를 바꿨을 때만
     updated_at = models.DateTimeField(auto_now=True)
 
 

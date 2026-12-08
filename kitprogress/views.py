@@ -126,7 +126,9 @@ def complete(request, student_id):
                 robot=state['robot'], stage=state['stage'], number=number, name=name,
                 built_on=built_on, accuracy=int(accuracy), upgrade=int(upgrade), checked_by=request.user,
             )
-            if not hasattr(student, 'kit_track'):
+            if hasattr(student, 'kit_track'):
+                StudentTrack.objects.filter(student=student).update(current_number=None)
+            else:
                 StudentTrack.objects.create(student=student, robot=state['robot'], stage=state['stage'])
     except IntegrityError:
         messages.warning(request, f"{student.name} 학생의 {name}은(는) 이미 체크되어 있습니다.")
@@ -149,10 +151,31 @@ def set_track(request, student_id):
         messages.error(request, "교구와 단계를 선택해주세요.")
         return _back(student)
     StudentTrack.objects.update_or_create(student=student, defaults={
-        'robot': robot, 'stage': stage,
+        'robot': robot, 'stage': stage, 'current_number': None,
         'start_number': min(max(int(start), 1), 200) if start.isdecimal() else 1,
     })
     messages.success(request, f"{student.name} 학생을 {KIT_NAMES[robot]} {stage}(으)로 정했습니다.")
+    return _back(student)
+
+
+@require_POST
+@login_required
+def pick_robot(request, student_id):
+    """지금 단계에서 만들고 있는 로봇 바꾸기"""
+    student = _student_for(request, student_id)
+    if not student:
+        return HttpResponseForbidden("접근 권한이 없습니다.")
+    state = _state_of(student, services.stage_map(), services.model_map())
+    number = request.POST.get('number', '')
+    choice = next((c for c in state['choices'] if str(c['number']) == number and not c['done']), None) if state else None
+    if not choice or (request.POST.get('robot'), request.POST.get('stage')) != (state['robot'], state['stage']):
+        messages.warning(request, f"{student.name} 학생의 진도가 이미 바뀌었습니다. 다시 확인해주세요.")
+        return _back(student)
+    track, _ = StudentTrack.objects.get_or_create(
+        student=student, defaults={'robot': state['robot'], 'stage': state['stage'], 'start_number': 1})
+    track.current_number = choice['number']
+    track.save()
+    messages.success(request, f"{student.name} 학생이 만드는 로봇을 '{choice['name']}'(으)로 바꿨습니다.")
     return _back(student)
 
 
