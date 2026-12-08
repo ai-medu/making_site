@@ -1,0 +1,41 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="container py-3" style="max-width: 560px;">
+  <h4 class="fw-bold mb-1">출고처리</h4>
+  <div class="text-muted mb-3">
+    {% if institution.school %}{{ institution.school.name }}{% else %}{{ institution.name }}{% endif %}
+    · {{ order_month }}{% if teacher %} · {{ teacher.first_name|default:teacher.username }} 강사{% endif %}
+  </div>
+
+  {% if waiting %}
+    <div class="card mb-3">
+      <ul class="list-group list-group-flush">
+        {% for item in waiting %}
+          <li class="list-group-item d-flex justify-content-between align-items-center gap-2">
+            <div>
+              <div class="fw-bold">{{ item.material.name }}</div>
+              <div class="small text-muted">
+                {{ item.release_method }}{% if item.release_method == '센터수령' %} · 현재 재고 {{ item.material.stock|default:0 }}개{% endif %}
+              </div>
+            </div>
+            <span class="badge bg-primary rounded-pill fs-6">{{ item.quantity }}개</span>
+          </li>
+        {% endfor %}
+      </ul>
+    </div>
+    <form method="post" onsubmit="if(!confirm('{{ waiting|length }}개 품목을 출고 처리할까요?'))return false; this.querySelector('button').disabled=true;">
+      {% csrf_token %}
+      <button type="submit" class="btn btn-success btn-lg w-100">
+        <i class="bi bi-check-all"></i> 총 {{ total_qty }}개 출고처리
+      </button>
+    </form>
+  {% else %}
+    <div class="alert alert-secondary text-center">
+      출고 대기 중인 품목이 없습니다.{% if released_count %} ({{ released_count }}개 품목 출고 완료){% endif %}
+    </div>
+  {% endif %}
+
+  <a href="{% url 'release_list' %}?institution={{ institution.id }}&order_month={{ order_month }}" class="btn btn-outline-secondary w-100 mt-2">교구출고 목록 보기</a>
+</div>
+{% endblock %}

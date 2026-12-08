@@ -1102,7 +1102,9 @@ def request_release_notification(request, institution_id, order_month):
             return redirect("release_list")
 
         link_url = f"{settings.SITE_URL}{reverse('release_list')}?teacher={request.user.id}&institution={institution.id}&order_month={order_month}"
-        res = send_kakao_friend_message(request.user, receiver_uuid, message, local_test=bool(settings.DEBUG), link_url=link_url)
+        ship_url = f"{settings.SITE_URL}{reverse('release_ship_confirm', args=[institution.id, order_month])}"
+        res = send_kakao_friend_message(request.user, receiver_uuid, message, local_test=bool(settings.DEBUG), link_url=link_url,
+                                        extra_button=("출고처리", ship_url))
 
         if res and res.get("error"):
             messages.error(request, f"카카오 알림 발송 중 오류가 발생했습니다: {res.get('error')}")
@@ -3240,6 +3242,40 @@ def bulk_release_group(request, institution_id, order_month):
         "shortage": count_stock_shortage,
         "center_stocks": center_stocks
     })
+
+@login_required
+@user_passes_test(is_admin)
+def release_ship_confirm(request, institution_id, order_month):
+    """카카오톡 '출고처리' 버튼으로 들어오는 화면. 품목을 확인하고 눌러야 처리된다."""
+    institution = get_object_or_404(TeachingInstitution, id=institution_id)
+
+    if request.method == "POST":
+        result = json.loads(bulk_release_group(request, institution_id, order_month).content)
+        if not result.get("success"):
+            messages.error(request, result.get("message") or "출고 처리에 실패했습니다.")
+        else:
+            done = result["parcel"] + result["center"]
+            if done:
+                messages.success(request, f"{done}개 품목을 출고 처리했습니다. (택배 {result['parcel']} · 센터수령 {result['center']})")
+            if result["shortage"]:
+                messages.error(request, f"재고가 부족한 {result['shortage']}개 품목은 처리하지 못했습니다.")
+        return redirect("release_ship_confirm", institution_id=institution_id, order_month=order_month)
+
+    items = MaterialReleaseItem.objects.filter(
+        release__institution_id=institution_id,
+        release__order_month=order_month,
+    ).select_related("material", "release__teacher").order_by("material__name", "id")
+    waiting = [item for item in items if item.status == "pending" and item.included]
+    teacher = items[0].release.teacher if items else None
+    return render(request, "release/ship_confirm.html", {
+        "institution": institution,
+        "order_month": order_month,
+        "teacher": teacher,
+        "waiting": waiting,
+        "total_qty": sum(item.quantity - (item.released_quantity or 0) for item in waiting),
+        "released_count": sum(1 for item in items if item.status == "released"),
+    })
+
 
 @login_required
 @user_passes_test(is_admin)

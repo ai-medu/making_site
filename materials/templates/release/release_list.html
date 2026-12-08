@@ -757,19 +757,23 @@
     document.addEventListener('DOMContentLoaded', function () {
       document.querySelectorAll('#desktopQuickFilters .release-quick-filter-panel').forEach(function (panel) {
         let timer = null;
+        let pointerInside = false;   // 펼쳐지는 도중에 마우스가 들어와도 기억해 둔다
         const stop = () => clearTimeout(timer);
         const start = () => {
           stop();
+          if (pointerInside) return;
           timer = setTimeout(function () {
-            if (panel.classList.contains('show') && !panel.matches(':hover')) {
+            if (panel.classList.contains('show')) {
               bootstrap.Collapse.getOrCreateInstance(panel, { toggle: false }).hide();
             }
           }, 3000);
         };
+        const enter = () => { pointerInside = true; stop(); };
         panel.addEventListener('shown.bs.collapse', start);
-        panel.addEventListener('hide.bs.collapse', stop);
-        panel.addEventListener('mouseenter', stop);
-        panel.addEventListener('mouseleave', start);
+        panel.addEventListener('hide.bs.collapse', () => { stop(); pointerInside = false; });
+        panel.addEventListener('mouseenter', enter);
+        panel.addEventListener('mousemove', enter);   // 마우스 아래에서 창이 열린 경우
+        panel.addEventListener('mouseleave', () => { pointerInside = false; start(); });
         if (panel.classList.contains('show')) start();
       });
     });

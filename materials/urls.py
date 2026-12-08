@@ -54,6 +54,7 @@ urlpatterns = [
     path('releases/group/<int:institution_id>/<str:order_month>/move-month/', views.move_release_month, name='move_release_month'),
     path('releases/group/<int:institution_id>/<str:order_month>/delete/', views.delete_release_group, name='delete_release_group'),
     path('releases/group/<int:institution_id>/<str:order_month>/bulk-release/', views.bulk_release_group, name='bulk_release_group'),
+    path('releases/group/<int:institution_id>/<str:order_month>/ship/', views.release_ship_confirm, name='release_ship_confirm'),
     
     
     path('materials/bulk_delete/', views.material_bulk_delete, name='material_bulk_delete'),

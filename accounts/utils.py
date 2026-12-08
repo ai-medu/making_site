@@ -185,8 +185,8 @@ def find_friend_uuid(sender_user, target_kakao_id):
     print(f"[find_friend_uuid] 친구 목록에서 {target_kakao_id_str}를 찾을 수 없습니다.")
     return None
 
-def send_kakao_friend_message(sender_user, receiver_uuid, text, local_test=False, link_url=None):
-    """친구에게 보내기"""
+def send_kakao_friend_message(sender_user, receiver_uuid, text, local_test=False, link_url=None, extra_button=None):
+    """친구에게 보내기. extra_button=(이름, 주소) 를 주면 '바로가기' 오른쪽에 버튼이 하나 더 붙는다."""
     try:
         token = KakaoToken.objects.filter(user=sender_user).order_by("-created_at").first()
         if not token:
@@ -202,6 +202,11 @@ def send_kakao_friend_message(sender_user, receiver_uuid, text, local_test=False
             "link": {"web_url": link_url, "mobile_web_url": link_url},
             "button_title": "바로가기",
         }
+        if extra_button:
+            template_obj["buttons"] = [
+                {"title": title, "link": {"web_url": url, "mobile_web_url": url}}
+                for title, url in (("바로가기", link_url), extra_button)
+            ]
         data = {
             "receiver_uuids": json.dumps([receiver_uuid]),
             "template_object": json.dumps(template_obj, ensure_ascii=False)
