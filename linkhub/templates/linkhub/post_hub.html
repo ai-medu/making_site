@@ -3,24 +3,38 @@
 {% block content %}
 
 <link rel="stylesheet" href="{% static 'linkhub/css/department.css' %}">
-<link rel="stylesheet" href="{% static 'linkhub/css/post_hub.css' %}?v=3">
+<link rel="stylesheet" href="{% static 'linkhub/css/post_hub.css' %}?v=4">
 
 <div class="container hub">
-  {% if request.user.is_staff %}{% csrf_token %}{% endif %}
+  {% if request.user.is_authenticated %}{% csrf_token %}{% endif %}
 
   <div class="hub-head">
     <div>
-      <h4 class="hub-title"><i class="bi bi-megaphone me-1"></i> {% if area == 'jeonnam' %}모집공고-전남{% else %}늘봄허브공고{% endif %}</h4>
+      <h4 class="hub-title"><i class="bi bi-megaphone me-1"></i> {% if fav_mode %}관심공고{% elif area == 'jeonnam' %}모집공고-전남{% else %}늘봄허브공고{% endif %}</h4>
       <div class="hub-sub">최근 수집일 {{ latest_collected_date|date:"Y. n. j."|default:"없음" }}</div>
     </div>
 
-    {% if request.user.is_staff %}
+    {% if request.user.is_authenticated %}
     <div class="hub-actions">
+      {% if fav_mode %}
+        <a href="{% url 'linkhub:post_hub' %}?area=gwangju" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left"></i> 전체 공고</a>
+      {% else %}
+        <a href="{% url 'linkhub:post_hub' %}?view=fav" class="btn btn-outline-danger btn-sm">
+          <i class="bi bi-heart-fill"></i> 관심공고 <span id="favCount">{{ fav_count }}</span>
+        </a>
+      {% endif %}
+      {% if show_apply %}
+        <a href="{% url 'linkhub:apply_list' %}" class="btn btn-outline-primary btn-sm">
+          <i class="bi bi-check2-square"></i> 학교접수 <span id="applyCount">{{ apply_count }}</span>
+        </a>
+      {% endif %}
+      {% if request.user.is_staff %}
       <button type="button" id="bulkDeleteBtn" class="btn btn-danger btn-sm d-none" data-url="{% url 'linkhub:posts_bulk_delete' %}">
         <i class="bi bi-trash"></i> 선택삭제 (<span id="checkedCount">0</span>)
       </button>
 
-      {% if area == 'jeonnam' %}
+      {% if fav_mode %}
+      {% elif area == 'jeonnam' %}
         <button type="button" class="btn btn-primary btn-sm hub-primary js-collect"
                 data-url="{% url 'linkhub:collect_run' %}" data-status-url="{% url 'linkhub:collect_status' %}">
           <i class="bi bi-arrow-repeat"></i> 공고 수집
@@ -31,6 +45,7 @@
         </a>
       {% endif %}
 
+      {% if not fav_mode %}
       <div class="dropdown">
         <button type="button" class="btn btn-outline-secondary btn-sm dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
           <i class="bi bi-gear"></i> 관리
@@ -49,17 +64,20 @@
           </li>
         </ul>
       </div>
+      {% endif %}
+      {% endif %}
     </div>
     {% endif %}
   </div>
 
-  {% if area != 'jeonnam' %}
+  {% if area != 'jeonnam' and not fav_mode %}
   <nav class="hub-tabs" aria-label="지역">
-    <a href="?area=gwangju" class="{% if area == 'gwangju' %}active{% endif %}">광주</a>
-    <a href="?area=hub_jeonnam" class="{% if area == 'hub_jeonnam' %}active{% endif %}">전남</a>
+    <a href="?area=gwangju" class="{% if area == 'gwangju' %}active{% endif %}">광주 <span class="hub-tab-count" title="모집중인 학교 수">{{ area_counts.gwangju }}곳</span></a>
+    <a href="?area=hub_jeonnam" class="{% if area == 'hub_jeonnam' %}active{% endif %}">전남 <span class="hub-tab-count" title="모집중인 학교 수">{{ area_counts.hub_jeonnam }}곳</span></a>
   </nav>
   {% endif %}
 
+  {% if not fav_mode %}
   <form method="get" id="filterForm" class="hub-filter">
     <input type="hidden" name="area" value="{{ area }}">
 
@@ -105,6 +123,7 @@
       </div>
     {% endif %}
   </form>
+  {% endif %}
 
   {% if post_count %}
   <div class="hub-summary">
@@ -116,7 +135,7 @@
   {% endif %}
 
   {% if not post_count %}
-    <div class="hub-empty"><i class="bi bi-inbox d-block fs-3 mb-2"></i>표시할 공고가 없습니다.</div>
+    <div class="hub-empty"><i class="bi bi-inbox d-block fs-3 mb-2"></i>{% if fav_mode %}관심공고가 없습니다. 공고의 하트를 누르면 여기에 모입니다.{% else %}표시할 공고가 없습니다.{% endif %}</div>
   {% elif area == "jeonnam" %}
     <div class="hub-card">
       {% for group in groups %}
@@ -178,6 +197,36 @@
   {% endif %}
 </div>
 
+{% if request.user.is_authenticated %}
+<script>
+// 관심공고 하트
+document.addEventListener("click", async function (e) {
+    const button = e.target.closest(".js-fav");
+    if (!button) return;
+    const next = button.dataset.favorite !== "1";
+    button.disabled = true;
+    try {
+        const res = await fetch(button.dataset.url, {
+            method: "POST",
+            headers: { "X-CSRFToken": "{{ csrf_token }}", "Content-Type": "application/x-www-form-urlencoded" },
+            body: "favorite=" + (next ? "1" : "0"),
+        });
+        const data = await res.json();
+        if (!data.ok) throw new Error();
+        button.dataset.favorite = data.favorite ? "1" : "0";
+        button.setAttribute("aria-pressed", String(data.favorite));
+        button.querySelector("i").className = "bi " + (data.favorite ? "bi-heart-fill" : "bi-heart");
+        const count = document.getElementById("favCount");
+        if (count) count.textContent = data.count;
+    } catch (error) {
+        alert("저장하지 못했습니다. 새로고침한 뒤 다시 눌러 주세요.");
+    } finally {
+        button.disabled = false;
+    }
+});
+</script>
+{% endif %}
+
 {% if show_apply %}
 <script>
 // 학교접수 체크/해제
@@ -195,6 +244,8 @@ document.addEventListener("click", async function (e) {
         });
         const data = await res.json();
         if (!data.ok) throw new Error(data.error);
+        const total = document.getElementById("applyCount");
+        if (total) total.textContent = Number(total.textContent) + (data.applied ? 1 : -1);
         button.dataset.applied = data.applied ? "1" : "0";
         button.setAttribute("aria-pressed", String(data.applied));
         button.classList.toggle("btn-primary", data.applied);

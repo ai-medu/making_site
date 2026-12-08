@@ -31,7 +31,8 @@ from django.shortcuts import render
 from django.utils import timezone
 from teachers.models import TeachingInstitution
 from main.notify import display_name
-from .models import SchoolApply, SchoolLocation
+from django.contrib.auth.decorators import login_required
+from .models import PostFavorite, SchoolApply, SchoolLocation
 from .school_apply import apply_key, can_apply
 from .school_location import post_area
 
@@ -103,8 +104,66 @@ def _decorate_period(post, today):
         post.dday = f"마감 D-{left}" if left else "오늘 마감"
 
 
+def _clean_school(name):
+    return (name or "").replace("작성자", "").replace(":", "").strip()
+
+
+def _open_school_count(region_q, today):
+    """지금 접수 중인 공고가 있는 학교 수"""
+    schools = set()
+    for p in CollectedPost.objects.filter(region_q).only("school_name", "post_date"):
+        _decorate_period(p, today)
+        if p.status_tone in ("open", "urgent"):
+            schools.add(_clean_school(p.school_name))
+    schools.discard("")
+    return len(schools)
+
+
+@login_required
+def apply_list(request):
+    """학교접수 체크 목록. 강사는 본인 것, 관리자는 전체 회원."""
+    if not can_apply(request.user):
+        return redirect("linkhub:post_hub")
+
+    rows = SchoolApply.objects.select_related("user").order_by("-created_at")
+    teachers, selected_user = [], ""
+    if request.user.is_staff:
+        counts = defaultdict(int)
+        for row in rows:
+            counts[row.user] += 1
+        teachers = sorted(((u.id, display_name(u), n) for u, n in counts.items()), key=lambda t: t[1])
+        selected_user = request.GET.get("user", "")
+        if selected_user.isdigit():
+            rows = rows.filter(user_id=selected_user)
+    else:
+        rows = rows.filter(user=request.user)
+
+    today = timezone.localdate()
+    posts = {apply_key(p): p for p in CollectedPost.objects.all()}
+    locations = {(r.area, r.school_name): r.location for r in SchoolLocation.objects.all()}
+    items = []
+    for row in rows:
+        post = posts.get(row.post_key)
+        location = ""
+        if post:
+            _decorate_period(post, today)
+            location = locations.get((post_area(post.region), row.school_name), "")
+        items.append({"apply": row, "name": display_name(row.user), "post": post, "location": location})
+
+    return render(request, "linkhub/apply_list.html", {
+        "items": items,
+        "teachers": teachers,
+        "selected_user": selected_user,
+    })
+
+
 def post_hub(request):
     qs = CollectedPost.objects.select_related("source")
+    # 관심공고 보기: 지역 구분 없이 하트 누른 공고만
+    fav_keys = set()
+    if request.user.is_authenticated:
+        fav_keys = set(PostFavorite.objects.filter(user=request.user).values_list("post_key", flat=True))
+    fav_mode = request.user.is_authenticated and request.GET.get("view") == "fav"
 
     # ===============================
     # 🔥 지역 페이지 분기
@@ -112,7 +171,10 @@ def post_hub(request):
     # gwangju / hub_jeonnam: 늘봄허브공고,  jeonnam: 모집공고-전남(교육지원청)
     area = request.GET.get("area", "gwangju")
 
-    if area == "jeonnam":
+    if fav_mode:
+        area = "gwangju"
+        enable_department = False
+    elif area == "jeonnam":
         qs = qs.filter(region__icontains="전라남도")
         enable_department = False
     elif area == "hub_jeonnam":
@@ -126,10 +188,10 @@ def post_hub(request):
     # ===============================
     # 🔍 필터 파라미터
     # ===============================
-    source_id = request.GET.get("source")
-    status = request.GET.get("status")
+    source_id = None if fav_mode else request.GET.get("source")
+    status = None if fav_mode else request.GET.get("status")
     department = request.GET.get("department") if enable_department else None
-    school_kw = request.GET.get("school", "").strip()
+    school_kw = "" if fav_mode else request.GET.get("school", "").strip()
 
     if source_id:
         qs = qs.filter(source_id=source_id)
@@ -138,6 +200,10 @@ def post_hub(request):
     lconfig_cur = LinkhubConfig.get()
     # 마감·등록 후 기간이 지난 공고는 (자동삭제 전이라도) 보여주지 않음
     posts = [p for p in qs if not post_is_expired(p.post_date, timezone.localtime(p.collected_at).date(), lconfig_cur, today)]
+    for p in posts:
+        p.favorite = apply_key(p) in fav_keys
+    if fav_mode:
+        posts = [p for p in posts if p.favorite]
 
     # ===============================
     # 🔥 NEW / 상태 / 마감일 / 강조 계산
@@ -310,8 +376,32 @@ def post_hub(request):
             "bg-secondary"
         )
 
+    # 상단 버튼에 보여줄 개수
+    fav_count = apply_count = 0
+    if fav_keys:
+        fav_count = sum(
+            1 for p in CollectedPost.objects.only("source_id", "mng_no", "link", "post_date", "collected_at")
+            if apply_key(p) in fav_keys
+            and not post_is_expired(p.post_date, timezone.localtime(p.collected_at).date(), lconfig_cur, today))
+    if show_apply:
+        applies = SchoolApply.objects.all()
+        if not request.user.is_staff:
+            applies = applies.filter(user=request.user)
+        apply_count = applies.count()
+
+    area_counts = {}
+    if area != "jeonnam" and not fav_mode:
+        area_counts = {
+            "gwangju": _open_school_count(GWANGJU_REGION_Q, today),
+            "hub_jeonnam": _open_school_count(HUB_JEONNAM_REGION_Q, today),
+        }
+
     return render(request, "linkhub/post_hub.html", {
         "show_apply": show_apply,
+        "fav_mode": fav_mode,
+        "fav_count": fav_count,
+        "apply_count": apply_count,
+        "area_counts": area_counts,
         "groups": page_obj,
         "page_obj": page_obj,
         "sources": sources, 

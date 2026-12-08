@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% load static %}
+{% block content %}
+
+<link rel="stylesheet" href="{% static 'linkhub/css/post_hub.css' %}?v=4">
+
+<div class="container hub">
+  <div class="hub-head">
+    <div>
+      <h4 class="hub-title"><i class="bi bi-check2-square me-1"></i> 학교접수 목록</h4>
+      <div class="hub-sub">{% if request.user.is_staff %}전체 회원{% else %}내가{% endif %} 접수 체크한 학교 {{ items|length }}건</div>
+    </div>
+    <div class="hub-actions">
+      {% if teachers %}
+      <form method="get">
+        <select name="user" class="form-select form-select-sm" aria-label="강사 선택" onchange="this.form.submit()">
+          <option value="">전체 강사</option>
+          {% for id, name, count in teachers %}
+          <option value="{{ id }}" {% if selected_user == id|stringformat:"s" %}selected{% endif %}>{{ name }} ({{ count }})</option>
+          {% endfor %}
+        </select>
+      </form>
+      {% endif %}
+      <a href="{% url 'linkhub:post_hub' %}?area=gwangju" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left"></i> 공고 보기</a>
+    </div>
+  </div>
+
+  {% if not items %}
+    <div class="hub-empty"><i class="bi bi-inbox d-block fs-3 mb-2"></i>접수 체크한 학교가 없습니다.</div>
+  {% else %}
+    <div class="hub-card">
+      {% for item in items %}
+      <div class="hub-post">
+        <div class="hub-post-main">
+          <div class="hub-post-title">
+            <strong>{{ item.apply.school_name|default:"학교명 없음" }}</strong>
+            {% if item.location %}<span class="small text-muted">{{ item.location }}</span>{% endif %}
+            {% if request.user.is_staff %}<span class="badge bg-primary">{{ item.name }}</span>{% endif %}
+          </div>
+          <div class="hub-post-title">{{ item.apply.title }}</div>
+          <div class="hub-post-info">
+            {% if item.post %}
+              {% if item.post.status_label %}<span class="hub-status hub-status-{{ item.post.status_tone }}">{{ item.post.status_label }}</span>{% endif %}
+              {% if item.post.period_text %}<span><i class="bi bi-calendar3"></i> 접수 {{ item.post.period_text }}</span>{% endif %}
+              {% if item.post.dday %}<span class="hub-dday">{{ item.post.dday }}</span>{% endif %}
+            {% else %}
+              <span class="hub-status hub-status-closed">내려간 공고</span>
+            {% endif %}
+            <span><i class="bi bi-check-lg"></i> 체크 {{ item.apply.created_at|date:"n.j" }}</span>
+          </div>
+        </div>
+        {% if item.post %}
+        <div class="hub-post-actions">
+          {% for f in item.post.attachment_urls %}
+            <a href="{{ f.url }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-success" title="{{ f.name }}">
+              <i class="bi bi-download"></i> 공고문{% if item.post.attachment_urls|length > 1 %} {{ forloop.counter }}{% endif %}
+            </a>
+          {% endfor %}
+          <a href="{{ item.post.link }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-primary">바로가기</a>
+        </div>
+        {% endif %}
+      </div>
+      {% endfor %}
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

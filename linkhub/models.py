@@ -273,3 +273,15 @@ class SchoolApply(models.Model):
         unique_together = ("user", "post_key")
         verbose_name = "학교접수 체크"
         verbose_name_plural = "학교접수 체크"
+
+
+class PostFavorite(models.Model):
+    """회원의 관심공고(하트). SchoolApply 처럼 공고번호로 저장."""
+    user = models.ForeignKey("auth.User", on_delete=models.CASCADE, related_name="post_favorites")
+    post_key = models.CharField(max_length=255, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ("user", "post_key")
+        verbose_name = "관심공고"
+        verbose_name_plural = "관심공고"

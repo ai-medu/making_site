@@ -1,4 +1,4 @@
-"""강사가 '이 학교에 접수했는지' 체크하는 기능. 체크하면 관리자에게 알림."""
+"""학교접수 체크(강사, 체크하면 관리자에게 알림)와 관심공고 하트(회원)."""
 from urllib.parse import urlencode
 
 from django.contrib.auth.decorators import login_required
@@ -8,7 +8,7 @@ from django.views.decorators.http import require_POST
 
 from main.notify import display_name, notify_admins
 
-from .models import CollectedPost, SchoolApply
+from .models import CollectedPost, PostFavorite, SchoolApply
 from .school_location import clean_school_name, post_area
 
 TEACHER_TYPES = ("teacher", "center_teacher", "pre_teacher")
@@ -23,6 +23,20 @@ def can_apply(user):
 def apply_key(post):
     """공고를 지웠다가 다시 가져와도 체크가 유지되도록 공고번호로 묶는다."""
     return f"{post.source_id}:{post.mng_no or post.link}"[:255]
+
+
+@login_required
+@require_POST
+def favorite_toggle(request, post_id):
+    key = apply_key(get_object_or_404(CollectedPost, id=post_id))
+    favorite = request.POST.get("favorite") == "1"
+    if favorite:
+        PostFavorite.objects.get_or_create(user=request.user, post_key=key)
+    else:
+        PostFavorite.objects.filter(user=request.user, post_key=key).delete()
+    count = PostFavorite.objects.filter(user=request.user, post_key__in=[
+        apply_key(p) for p in CollectedPost.objects.only("source_id", "mng_no", "link")]).count()
+    return JsonResponse({"ok": True, "favorite": favorite, "count": count})
 
 
 @login_required

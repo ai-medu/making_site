@@ -26,6 +26,12 @@
   </div>
 
   <div class="hub-post-actions">
+    {% if request.user.is_authenticated %}
+      <button type="button" class="btn btn-sm hub-fav js-fav" data-url="{% url 'linkhub:favorite_toggle' post.id %}"
+              data-favorite="{% if post.favorite %}1{% else %}0{% endif %}" aria-pressed="{% if post.favorite %}true{% else %}false{% endif %}" aria-label="관심공고" title="관심공고">
+        <i class="bi {% if post.favorite %}bi-heart-fill{% else %}bi-heart{% endif %}"></i>
+      </button>
+    {% endif %}
     {% if show_apply %}
       <button type="button" class="btn btn-sm js-school-apply {% if post.applied %}btn-primary{% else %}btn-outline-secondary{% endif %}"
               data-url="{% url 'linkhub:apply_toggle' post.id %}" data-applied="{% if post.applied %}1{% else %}0{% endif %}" aria-pressed="{% if post.applied %}true{% else %}false{% endif %}">

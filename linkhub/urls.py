@@ -1,7 +1,7 @@
 from django.urls import path
 from . import views
 from .neulbom_import import neulbom_import
-from .school_apply import apply_toggle
+from .school_apply import apply_toggle, favorite_toggle
 
 app_name = "linkhub"
 
@@ -22,6 +22,8 @@ urlpatterns = [
     path("source/<int:pk>/toggle/",views.source_toggle_active,name="source_toggle_active",),
     path("neulbom/import/", neulbom_import, name="neulbom_import"),
     path("posts/<int:post_id>/apply/", apply_toggle, name="apply_toggle"),
+    path("posts/<int:post_id>/favorite/", favorite_toggle, name="favorite_toggle"),
+    path("applies/", views.apply_list, name="apply_list"),
     
     path("collect-run/", views.collect_run, name="collect_run"),
     path("collect-status/", views.collect_status, name="collect_status"),

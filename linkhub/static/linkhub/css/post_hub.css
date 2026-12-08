@@ -5,12 +5,18 @@
 .hub-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .75rem; margin-bottom: 1rem; }
 .hub-title { font-size: 1.35rem; font-weight: 800; margin: 0; color: #0f172a; }
 .hub-sub { font-size: .82rem; color: #64748b; margin-top: .2rem; }
-.hub-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.hub-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
 .hub-actions .btn { border-radius: 10px; font-weight: 600; }
 
 .hub-tabs { display: inline-flex; background: #e9eef5; border-radius: 12px; padding: 4px; margin-bottom: .9rem; }
 .hub-tabs a { padding: .4rem 1.4rem; border-radius: 9px; color: #475569; text-decoration: none; font-weight: 700; font-size: .92rem; }
 .hub-tabs a.active { background: #fff; color: #0f172a; box-shadow: 0 1px 4px rgba(15, 23, 42, .12); }
+
+.hub-tab-count { font-size: .75rem; color: #2563eb; margin-left: .15rem; }
+
+/* 관심공고 하트 */
+.hub-post-actions .hub-fav { color: #e11d48; border: 1px solid #fecdd3; background: #fff; }
+.hub-post-actions .hub-fav[data-favorite="1"] { background: #ffe4e6; }
 
 /* 필터 */
 .hub-filter { background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; padding: .85rem; margin-bottom: 1rem; }
