@@ -58,7 +58,8 @@
 .hub-post-actions .btn { border-radius: 8px; font-size: .8rem; white-space: nowrap; }
 
 /* 요일 */
-.hub-days { display: inline-flex; gap: .2rem; }
+.hub-days { display: inline-flex; gap: .2rem; margin-left: .45rem; vertical-align: middle; }
+.hub-post-info:not(:has(*)) { display: none; }
 .hub-day { display: inline-block; width: 1.6rem; line-height: 1.6rem; text-align: center; border-radius: 50%; font-size: .75rem; font-weight: 700; background: #f1f5f9; color: #475569; }
 .hub-day-primary { background: #dbeafe; color: #1d4ed8; }
 .hub-day-success { background: #dcfce7; color: #15803d; }

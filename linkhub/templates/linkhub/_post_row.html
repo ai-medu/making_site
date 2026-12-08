@@ -9,6 +9,7 @@
       {% if post.is_new_today %}<span class="hub-new">NEW</span>{% endif %}
       {{ post.highlighted_title }}
       {% if post.is_our_program and request.user.is_authenticated %}<span class="badge bg-success"><i class="bi bi-person-check-fill"></i> 메이킹</span>{% endif %}
+      {% if post.weekday_badges %}<span class="hub-days" title="수업 요일">{{ post.weekday_badges|safe }}</span>{% endif %}
     </div>
     <div class="hub-post-info">
       {% if show_source %}
@@ -21,9 +22,6 @@
         {% if post.dday %}<span class="hub-dday">{{ post.dday }}</span>{% endif %}
       {% endif %}
       {% if post.applicants %}<span class="text-primary fw-semibold"><i class="bi bi-person-check"></i> 접수 {{ post.applicants|join:", " }}</span>{% endif %}
-      {% if post.weekday_badges %}
-        <span>수업</span><span class="hub-days">{{ post.weekday_badges|safe }}</span>
-      {% endif %}
     </div>
   </div>
 
