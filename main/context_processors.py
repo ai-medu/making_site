@@ -126,6 +126,11 @@ def menu_items(request):
     # 기본적으로 활성화 상태인 것만 가져오고 sub_menus를 prefetch하여 쿼리 효율 최적화
     all_menus = list(MenuItem.objects.filter(is_active=True).prefetch_related('sub_menus'))
     allowed_ids = {menu.id for menu in all_menus if _can_access_menu(user, menu)}
+    # 비회원에게는 강사용 메뉴도 보여주되, 누르면 안내창만 뜨게 한다
+    locked_ids = set()
+    if not user.is_authenticated:
+        locked_ids = {menu.id for menu in all_menus if menu.access_level == 'teacher'}
+        allowed_ids |= locked_ids
 
     top_menus = []
     for menu in all_menus:
@@ -134,6 +139,9 @@ def menu_items(request):
 
         visible_sub_menus = [sub for sub in menu.sub_menus.all() if sub.is_active and sub.id in allowed_ids]
         menu.visible_sub_menus = visible_sub_menus
+        menu.locked = menu.id in locked_ids
+        for sub in visible_sub_menus:
+            sub.locked = sub.id in locked_ids
 
         # 하위 메뉴형 그룹은 실제로 보여줄 항목이 있을 때만 노출
         if visible_sub_menus or menu.url != '#':
