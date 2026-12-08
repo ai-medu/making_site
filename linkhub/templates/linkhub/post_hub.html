@@ -67,6 +67,15 @@
       {% endif %}
       {% endif %}
     </div>
+    {% else %}
+    <div class="hub-actions">
+      <button type="button" class="btn btn-outline-danger btn-sm" data-bs-toggle="modal" data-bs-target="#membersOnlyModal">
+        <i class="bi bi-heart-fill"></i> 관심공고
+      </button>
+      <button type="button" class="btn btn-outline-primary btn-sm" data-bs-toggle="modal" data-bs-target="#membersOnlyModal">
+        <i class="bi bi-check2-square"></i> 학교접수
+      </button>
+    </div>
     {% endif %}
   </div>
 
