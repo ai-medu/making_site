@@ -1,0 +1,17 @@
+{# 발표·면접 일정 한 줄 (post.schedule, post.is_hub) #}
+{% if post.schedule or request.user.is_staff and post.is_hub %}
+<div class="hub-schedule">
+  {% if post.schedule.found %}
+    <span>서류발표 <b>{{ post.schedule.document|default:"공고문 확인" }}</b></span>
+    <span>면접 <b>{{ post.schedule.interview|default:"공고문 확인" }}</b></span>
+    <span>최종발표 <b>{{ post.schedule.final|default:"공고문 확인" }}</b></span>
+  {% else %}
+    <span>발표·면접일은 공고문 확인</span>
+  {% endif %}
+  {% if request.user.is_staff %}
+    <button type="button" class="hub-schedule-edit js-schedule-edit" data-url="{% url 'linkhub:schedule_edit' post.id %}"
+            data-document="{{ post.schedule.document }}" data-interview="{{ post.schedule.interview }}" data-final="{{ post.schedule.final }}"
+            aria-label="일정 수정" title="일정 수정"><i class="bi bi-pencil"></i></button>
+  {% endif %}
+</div>
+{% endif %}

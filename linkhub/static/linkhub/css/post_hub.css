@@ -14,6 +14,12 @@
 
 .hub-tab-count { font-size: .75rem; color: #2563eb; margin-left: .15rem; }
 
+/* 발표·면접 일정 */
+.hub-schedule { display: flex; flex-wrap: wrap; align-items: center; gap: .15rem .8rem; margin-top: .3rem; font-size: .78rem; color: #64748b; }
+.hub-schedule b { color: #0f172a; }
+.hub-schedule-edit { border: 0; background: none; padding: 0 .25rem; color: #94a3b8; }
+.hub-schedule-edit:hover { color: #2563eb; }
+
 /* 관심공고 하트 */
 .hub-post-actions .hub-fav { color: #e11d48; border: 1px solid #fecdd3; background: #fff; }
 .hub-post-actions .hub-fav[data-favorite="1"] { background: #ffe4e6; }

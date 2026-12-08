@@ -1,0 +1,46 @@
+<div class="modal fade" id="scheduleModal" tabindex="-1" aria-labelledby="scheduleModalTitle" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <form class="modal-content" id="scheduleForm">
+      <div class="modal-header">
+        <h5 class="modal-title" id="scheduleModalTitle">발표·면접 일정 수정</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="닫기"></button>
+      </div>
+      <div class="modal-body">
+        <label class="form-label small fw-semibold" for="scheduleDocument">서류발표</label>
+        <input class="form-control mb-2" id="scheduleDocument" name="document" maxlength="40" placeholder="예: 12.18(금) 15:00 이후">
+        <label class="form-label small fw-semibold" for="scheduleInterview">면접</label>
+        <input class="form-control mb-2" id="scheduleInterview" name="interview" maxlength="40" placeholder="예: 12.21(월) 10:00">
+        <label class="form-label small fw-semibold" for="scheduleFinal">최종발표</label>
+        <input class="form-control mb-2" id="scheduleFinal" name="final" maxlength="40" placeholder="예: 12.23(수)">
+        <div class="form-text">모두 비우고 저장하면 공고문을 다시 읽습니다.</div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">취소</button>
+        <button type="submit" class="btn btn-primary">저장</button>
+      </div>
+    </form>
+  </div>
+</div>
+<script>
+(() => {
+    const form = document.getElementById("scheduleForm");
+    let url = "";
+    document.addEventListener("click", function (e) {
+        const button = e.target.closest(".js-schedule-edit");
+        if (!button) return;
+        url = button.dataset.url;
+        for (const name of ["document", "interview", "final"]) form.elements[name].value = button.dataset[name];
+        bootstrap.Modal.getOrCreateInstance(document.getElementById("scheduleModal")).show();
+    });
+    form.addEventListener("submit", async function (e) {
+        e.preventDefault();
+        try {
+            const res = await fetch(url, { method: "POST", headers: { "X-CSRFToken": "{{ csrf_token }}" }, body: new FormData(form) });
+            if (!(await res.json()).ok) throw new Error();
+            location.reload();
+        } catch (error) {
+            alert("저장하지 못했습니다. 새로고침한 뒤 다시 눌러 주세요.");
+        }
+    });
+})();
+</script>

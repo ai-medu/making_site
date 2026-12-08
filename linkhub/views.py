@@ -32,7 +32,7 @@ from django.utils import timezone
 from teachers.models import TeachingInstitution
 from main.notify import display_name
 from django.contrib.auth.decorators import login_required
-from .models import PostFavorite, SchoolApply, SchoolLocation
+from .models import PostFavorite, PostSchedule, SchoolApply, SchoolLocation
 from .school_apply import apply_key, can_apply
 from .school_location import post_area
 
@@ -108,6 +108,13 @@ def _clean_school(name):
     return (name or "").replace("작성자", "").replace(":", "").strip()
 
 
+def _attach_schedules(posts):
+    rows = {r.post_key: r for r in PostSchedule.objects.filter(post_key__in=[apply_key(p) for p in posts])}
+    for p in posts:
+        p.schedule = rows.get(apply_key(p))
+        p.is_hub = bool(p.mng_no)  # 첨부 공고문이 있는 늘봄허브 공고
+
+
 def _open_school_count(region_q, today):
     """지금 접수 중인 공고가 있는 학교 수"""
     schools = set()
@@ -140,6 +147,7 @@ def apply_list(request):
 
     today = timezone.localdate()
     posts = {apply_key(p): p for p in CollectedPost.objects.all()}
+    _attach_schedules(list(posts.values()))
     locations = {(r.area, r.school_name): r.location for r in SchoolLocation.objects.all()}
     items = []
     for row in rows:
@@ -314,6 +322,7 @@ def post_hub(request):
     for p in posts:
         p.applied = apply_key(p) in mine
         p.applicants = applicants.get(apply_key(p), []) if request.user.is_staff else []
+    _attach_schedules(posts)
 
     for school_name, plist in grouped.items():
         student_count = "-"

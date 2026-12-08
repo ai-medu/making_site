@@ -285,3 +285,22 @@ class PostFavorite(models.Model):
         unique_together = ("user", "post_key")
         verbose_name = "관심공고"
         verbose_name_plural = "관심공고"
+
+
+class PostSchedule(models.Model):
+    """공고문에서 읽은 발표·면접 일정. 다시 수집돼도 남도록 공고번호로 저장."""
+    post_key = models.CharField(max_length=255, unique=True)
+    document = models.CharField("서류발표", max_length=40, blank=True)
+    interview = models.CharField("면접", max_length=40, blank=True)
+    final = models.CharField("최종발표", max_length=40, blank=True)
+    manual = models.BooleanField("직접 수정", default=False)
+    source = models.TextField("읽은 첨부파일", blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "공고 일정"
+        verbose_name_plural = "공고 일정"
+
+    @property
+    def found(self):
+        return bool(self.document or self.interview or self.final)

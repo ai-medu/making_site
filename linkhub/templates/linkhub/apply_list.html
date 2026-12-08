@@ -2,7 +2,7 @@
 {% load static %}
 {% block content %}
 
-<link rel="stylesheet" href="{% static 'linkhub/css/post_hub.css' %}?v=4">
+<link rel="stylesheet" href="{% static 'linkhub/css/post_hub.css' %}?v=5">
 
 <div class="container hub">
   <div class="hub-head">
@@ -48,6 +48,7 @@
             {% endif %}
             <span><i class="bi bi-check-lg"></i> 체크 {{ item.apply.created_at|date:"n.j" }}</span>
           </div>
+          {% if item.post %}{% include "linkhub/_schedule.html" with post=item.post %}{% endif %}
         </div>
         {% if item.post %}
         <div class="hub-post-actions">
@@ -64,4 +65,5 @@
     </div>
   {% endif %}
 </div>
+{% if request.user.is_staff %}{% include "linkhub/_schedule_modal.html" %}{% endif %}
 {% endblock %}

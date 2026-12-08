@@ -3,7 +3,7 @@
 {% block content %}
 
 <link rel="stylesheet" href="{% static 'linkhub/css/department.css' %}">
-<link rel="stylesheet" href="{% static 'linkhub/css/post_hub.css' %}?v=4">
+<link rel="stylesheet" href="{% static 'linkhub/css/post_hub.css' %}?v=5">
 
 <div class="container hub">
   {% if request.user.is_authenticated %}{% csrf_token %}{% endif %}
@@ -379,6 +379,8 @@ bulkBtn?.addEventListener('click', async function() {
 });
 </script>
 {% endif %}
+
+{% if request.user.is_staff %}{% include "linkhub/_schedule_modal.html" %}{% endif %}
 
 <!-- 설정 모달 -->
 {% if request.user.is_staff and linkhub_config %}
