@@ -58,10 +58,11 @@ def _open_counts():
         res = {'gwangju': 0, 'jeonnam': 0}
         try:
             from linkhub.models import CollectedPost
+            from linkhub.school_location import post_area
             for p in CollectedPost.objects.only("region", "post_date"):
                 if p.get_auto_status() not in ("모집중", "마감임박"):
                     continue
-                if (p.region or "").startswith("광주"):
+                if post_area(p.region) == "광주":
                     res['gwangju'] += 1
                 if "전라남도" in (p.region or ""):
                     res['jeonnam'] += 1

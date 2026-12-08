@@ -1,4 +1,4 @@
-"""출강 강사 모집 공고 - 목록·지원은 로그인한 사용자, 등록/수정/삭제/지원자 관리는 관리자"""
+"""출강 강사 모집 공고 - 목록은 누구나, 지원은 로그인한 사용자, 등록/수정/삭제/지원자 관리는 관리자"""
 import json
 import re
 from datetime import date
@@ -22,11 +22,12 @@ def _ordered():
     return sorted(DispatchRecruit.objects.all(), key=lambda r: (r.status != "open", -r.created_at.timestamp()))
 
 
-@login_required
 def dispatch_list(request):
     DispatchRecruit.close_expired()           # 마감일이 지난 공고는 자동 마감
     recruits = _ordered()
-    mine = {a.recruit_id: a for a in DispatchApplication.objects.filter(user=request.user)}
+    mine = {}
+    if request.user.is_authenticated:
+        mine = {a.recruit_id: a for a in DispatchApplication.objects.filter(user=request.user)}
     for r in recruits:
         r.my_application = mine.get(r.id)
     pending = DispatchApplication.objects.filter(status="pending").count() if request.user.is_staff else 0
