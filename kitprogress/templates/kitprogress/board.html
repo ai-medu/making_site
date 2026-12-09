@@ -25,6 +25,16 @@
   .kp-bar.collapsed .kp-fold .bi { transform: rotate(-90deg); }
   .kp-bar .kp-fold span::after { content: '접기'; }
   .kp-bar.collapsed .kp-fold span::after { content: '펼치기'; }
+  /* 위쪽 정렬 선택과 버튼: 같은 높이, 글자 가운데 */
+  .kp-tools { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+  .kp-tools > .btn, .kp-tools > .form-select { height: 40px; margin: 0; border-radius: 8px; font-size: .9rem; line-height: 1.2; white-space: nowrap; }
+  .kp-tools > .btn { display: inline-flex; align-items: center; justify-content: center; padding: 0 .9rem !important; }
+  .kp-tools > .form-select { width: 11.5rem; padding: 0 2.2rem 0 .8rem !important; font-weight: 600; border: 1px solid #adb5bd; }
+  @media (max-width: 575.98px) {
+    .kp-tools { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
+    .kp-tools > .form-select { grid-column: 1 / -1; width: 100%; }
+    .kp-tools > .btn:last-child:nth-child(even) { grid-column: 1 / -1; }  /* 버튼이 홀수 개면 마지막은 한 줄 전체 */
+  }
   .btn-orange { background: #fd7e14; border-color: #fd7e14; color: #fff; }
   .btn-orange:hover, .btn-orange:focus-visible { background: #e8590c; border-color: #e8590c; color: #fff; }
   .kp-stars { display: flex; flex-direction: row-reverse; justify-content: flex-end; }
@@ -37,9 +47,9 @@
 <div class="container mt-4">
   <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
     <h4 class="mb-0"><i class="bi bi-list-check me-2"></i>{{ institution.name }} 진도</h4>
-    <div class="d-flex flex-wrap gap-2">
+    <div class="kp-tools">
       {% if groups %}
-        <select class="form-select form-select-sm w-auto" id="sortSelect" aria-label="학생 정렬" autocomplete="off">
+        <select class="form-select" id="sortSelect" aria-label="학생 정렬" autocomplete="off">
           <option value="number">학년·반·번호순</option>
           <option value="name">이름순</option>
           <option value="high">진도 높은순</option>
