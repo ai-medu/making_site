@@ -16,7 +16,7 @@ from students.views import _get_accessible_institutions, apply_teacher_filter
 from teachers.models import TeachingInstitution
 
 from . import services, stats
-from .models import (DELAY_CHOICES, KIT_CHOICES, KIT_NAMES, Absence, ClassSession, KitModel, RobotBuild,
+from .models import (DELAY_CHOICES, KIT_CHOICES, KIT_NAMES, ROBOT_KEYS, Absence, ClassSession, KitModel, RobotBuild,
                      StudentTrack)
 
 
@@ -47,6 +47,21 @@ def institution_list(request):
     return render(request, 'kitprogress/institution_list.html', {
         'institutions': institutions, 'teachers': teachers, 'sel_teacher': sel_teacher,
     })
+
+
+def _rank_progress(students, stages):
+    """진도순 순위: 교구(로드맵 순서) → 단계 → 완료한 로봇 수가 앞선 학생부터. 교구가 없으면 맨 뒤."""
+    def key(st):
+        if not st.state:
+            return (1, 0, 0, 0)
+        order = stages.get(st.state['robot'], [])
+        step = order.index(st.state['stage']) if st.state['stage'] in order else 0
+        return (0, -ROBOT_KEYS.index(st.state['robot']), -step, -st.state['passed'])
+
+    # 진도가 같으면 같은 순위 (화면에서 번호순으로 보이도록)
+    ranks = {value: rank for rank, value in enumerate(sorted({key(st) for st in students}))}
+    for st in students:
+        st.progress_rank = ranks[key(st)]
 
 
 @login_required
@@ -81,6 +96,7 @@ def board(request, institution_id):
         st.last_build = max(scored, key=lambda b: (b.built_on, b.id)) if scored else None
         divisions.setdefault(st.division.division, []).append(st)
 
+    _rank_progress(students, stages)
     opened = services.open_classes(institution)
     # 수업 시간 기본값: 그 부의 지난 수업 → 학교의 지난 수업
     sessions = ClassSession.objects.filter(institution=institution).order_by('date', 'created_at')
