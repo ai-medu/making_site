@@ -3,11 +3,13 @@ import uuid
 from io import BytesIO
 
 from django.core.files.base import ContentFile
+from django.db.models import Q
+from django.utils import timezone
 from PIL import Image, ImageOps
 
 from robot_LvUP.models import LevelUpGuide
 
-from .models import KIT_CHOICES, KIT_NAMES, KitImage, KitModel, RobotBuild
+from .models import KIT_CHOICES, KIT_NAMES, ClassSession, KitImage, KitModel, RobotBuild
 
 # 엑스로보는 XB·SD가 4단계, XW가 5단계에 이어지는 과정
 _STAGE_ORDER = {'xrobo': ['1단계', '2단계', '3단계', '4단계', 'XB단계', 'SD단계', '5단계', 'XW단계', '6단계']}
@@ -17,7 +19,22 @@ _STAGE_COLORS = {
     'olloai': {'1단계': '#f57921', '1.5단계': '#f59502', '2단계': '#ed1b24', '3단계': '#009ada', '4단계': '#90c320',
                '5단계': '#6357a3', '6단계': '#236736', '7단계': '#59285f', '8단계': '#63411e'},
     'cubo': {'1단계': '#dade01', '2단계': '#8dcceb', '3단계': '#fdc526', '4단계': '#f8a845'},
+    'connect': {'1단계': '#38d5eb', '2단계': '#bee73e', '3단계': '#f7a61f', '4단계': '#fe7976', '5단계': '#84b1de',
+                '6단계': '#ed87ae'},
+    'technic': {'1단계': '#e70034', '2단계': '#ed6d00', '3단계': '#ffe900', '4단계': '#26b597', '5단계': '#10b7ee',
+                '6단계': '#005099', '7단계': '#6a1685'},
+    # 엑스로보는 3~6단계 교재가 모두 빨강
+    'xrobo': {'1단계': '#5b7b70', '2단계': '#e8ab3c', '3단계': '#d1232a', '4단계': '#d1232a', 'XB단계': '#2d7baf',
+              'SD단계': '#9aab99', '5단계': '#d1232a', 'XW단계': '#231f20', '6단계': '#d1232a'},
 }
+
+
+def _text_on(color):
+    """배지 바탕색이 밝으면 검은 글자, 어두우면 흰 글자"""
+    if not color:
+        return ''
+    r, g, b = (int(color[i:i + 2], 16) for i in (1, 3, 5))
+    return '#212529' if (r * 299 + g * 587 + b * 114) / 1000 > 165 else '#fff'
 
 # 로봇 로드맵의 진행 순서 (수업자료 > 로봇 > 로드맵)
 _CONVERT_HINTS = {
@@ -90,6 +107,15 @@ def rename_images(robot, stage, old_names, new_names):
                 KitImage.objects.filter(robot=robot, stage=stage, name=old).update(name=new)
 
 
+def open_classes(institution):
+    """지금 진도 체크할 수 있는 수업일 {부: [날짜, ...]} (오늘 수업 + 오늘 다시 연 지난 수업)"""
+    today = timezone.localdate()
+    out = {}
+    for s in ClassSession.objects.filter(Q(date=today) | Q(opened_on=today), institution=institution).order_by('-date'):
+        out.setdefault(s.division, []).append(s.date)
+    return out
+
+
 def levelup_stages(institution, students):
     """단계업관리 기록의 학생별 최근 로봇 교구: {학생id: (교구, 단계)}"""
     from students.views import _current_guides
@@ -123,7 +149,7 @@ def student_state(track, builds, levelup, models, stages):
     if track:
         robot, stage, start, picked = track.robot, track.stage, track.start_number, track.current_number
     elif builds:
-        last = max(builds, key=lambda b: (b.built_on, b.id))
+        last = max(builds, key=lambda b: (not b.past, b.built_on, b.id))
         robot, stage = last.robot, last.stage
         # 명단을 다시 올려 설정이 사라진 경우: 처음 체크한 번호 앞은 이미 만든 것으로 본다
         start = min(b.number for b in builds if b.robot == robot and b.stage == stage)
@@ -135,7 +161,8 @@ def student_state(track, builds, levelup, models, stages):
     listed = models.get((robot, stage), [])
     here = [b for b in builds if b.robot == robot and b.stage == stage]
     done = {b.number for b in here}
-    last = max(here, key=lambda b: (b.built_on, b.id)).number if here else 0
+    scored = [b for b in here if not b.past]
+    last = max(scored, key=lambda b: (b.built_on, b.id)).number if scored else 0
     # 로봇 이름이 아직 등록되지 않은 단계는 번호로만 체크
     numbered = listed or [(n, f'{n}번 로봇') for n in range(1, max(done | {start, picked or 1}) + 11)]
     todo = [(n, name) for n, name in numbered if n >= start and n not in done]
@@ -147,6 +174,7 @@ def student_state(track, builds, levelup, models, stages):
     total = len(listed)
     passed = len(finished)
     choices = [{'number': n, 'name': name, 'done': n in done} for n, name in numbered]
+    locked = {b.number for b in scored}  # 점수를 준 완성 기록 (완성 기록 화면에서만 취소)
 
     order = stages.get(robot, [])
     next_stage = ''
@@ -155,8 +183,10 @@ def student_state(track, builds, levelup, models, stages):
     return {
         'robot': robot, 'stage': stage, 'robot_name': KIT_NAMES.get(robot, robot),
         'color': _STAGE_COLORS.get(robot, {}).get(stage, ''),
-        'color_text': '#212529' if robot == 'cubo' else '#fff',  # 큐보는 밝은 색이라 검은 글자
+        'color_text': _text_on(_STAGE_COLORS.get(robot, {}).get(stage, '')),
         'next': following, 'total': total, 'passed': passed, 'choices': choices,
+        'finished': ','.join(str(n) for n in sorted(finished)),
+        'locked': ','.join(str(n) for n in sorted(locked)),
         'percent': round(passed / total * 100) if total else 0,
         'next_stage': next_stage,
         'hint': _CONVERT_HINTS.get((robot, stage), ''),

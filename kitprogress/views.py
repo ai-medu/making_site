@@ -16,7 +16,7 @@ from students.views import _get_accessible_institutions, apply_teacher_filter
 from teachers.models import TeachingInstitution
 
 from . import services, stats
-from .models import KIT_CHOICES, KIT_NAMES, KitModel, RobotBuild, StudentTrack
+from .models import KIT_CHOICES, KIT_NAMES, ClassSession, KitModel, RobotBuild, StudentTrack
 
 
 def _can_manage(user, institution):
@@ -71,18 +71,82 @@ def board(request, institution_id):
         st.state = services.student_state(getattr(st, 'kit_track', None), mine, levelups.get(st.id), models, stages)
         if st.state and st.state['next']:
             st.robot_image = images.get((st.state['robot'], st.state['stage'], st.state['next'][1]))
-        st.month_count = sum(1 for b in mine if (b.built_on.year, b.built_on.month) == (today.year, today.month))
-        st.last_build = max(mine, key=lambda b: (b.built_on, b.id)) if mine else None
+        scored = [b for b in mine if not b.past]
+        st.month_count = sum(1 for b in scored if (b.built_on.year, b.built_on.month) == (today.year, today.month))
+        st.last_build = max(scored, key=lambda b: (b.built_on, b.id)) if scored else None
         divisions.setdefault(st.division.division, []).append(st)
+
+    shown = {(st.state['robot'], st.state['stage']) for st in students if st.state}
+    opened = services.open_classes(institution)
+    groups = []
+    for name, members in divisions.items():
+        dates = opened.get(name, [])
+        for st in members:
+            st.class_dates = ','.join(d.isoformat() for d in dates)
+        groups.append({'name': name, 'students': members, 'dates': dates, 'today': today in dates})
+    month_classes = ClassSession.objects.filter(institution=institution, date__year=today.year, date__month=today.month)
 
     return render(request, 'kitprogress/board.html', {
         'institution': institution,
-        'divisions': divisions.items(),
+        'groups': groups,
+        'month_classes': month_classes,
         'today': today,
         'kit_choices': KIT_CHOICES,
         'stage_data': stages,
         'model_data': {f'{robot}|{stage}': items for (robot, stage), items in models.items()},
+        'image_data': {f'{robot}|{stage}|{name}': url for (robot, stage, name), url in images.items()
+                       if (robot, stage) in shown},
     })
+
+
+def _posted_date(value):
+    """보낸 날짜. 비었거나 잘못됐거나 미래면 오늘."""
+    today = timezone.localdate()
+    try:
+        return min(parse_date(value) or today, today)
+    except ValueError:
+        return today
+
+
+@require_POST
+@login_required
+def start_class(request, institution_id):
+    """수업시작: 부·날짜별 수업 1회 기록"""
+    institution = get_object_or_404(TeachingInstitution, id=institution_id)
+    if not _can_manage(request.user, institution):
+        return HttpResponseForbidden("접근 권한이 없습니다.")
+    names = {s.division.division for s in _active_students(institution)}
+    chosen = sorted(names & set(request.POST.getlist('division')))
+    back = reverse('kitprogress:board', args=[institution.id])
+    if not chosen:
+        messages.error(request, "수업을 시작할 부를 선택해주세요.")
+        return redirect(back)
+
+    date = _posted_date(request.POST.get('date', ''))
+    for name in chosen:
+        ClassSession.objects.update_or_create(
+            institution=institution, division=name, date=date,
+            defaults={'opened_on': timezone.localdate()},
+            create_defaults={'opened_on': timezone.localdate(), 'started_by': request.user})
+    messages.success(request, f"{', '.join(chosen)} {date.month}/{date.day} 수업을 시작했습니다.")
+    student = request.POST.get('student', '')
+    return redirect(back + (f'#s{student}' if student.isdecimal() else ''))
+
+
+@require_POST
+@login_required
+def cancel_class(request, session_id):
+    """잘못 누른 수업시작 취소 (그날 완성 기록이 없을 때만)"""
+    session = get_object_or_404(ClassSession.objects.select_related('institution'), id=session_id)
+    if not _can_manage(request.user, session.institution):
+        return HttpResponseForbidden("접근 권한이 없습니다.")
+    label = f"{session.division} {session.date.month}/{session.date.day} 수업"
+    if RobotBuild.objects.filter(institution=session.institution, division=session.division, built_on=session.date, past=False).exists():
+        messages.warning(request, f"{label}은 완성 기록이 있어 취소할 수 없습니다. 완성 체크를 먼저 취소해주세요.")
+    else:
+        session.delete()
+        messages.success(request, f"{label}을 취소했습니다.")
+    return redirect('kitprogress:board', institution_id=session.institution_id)
 
 
 def _back(student):
@@ -114,12 +178,11 @@ def complete(request, student_id):
     if accuracy not in ('1', '2', '3', '4', '5') or upgrade not in ('0', '1', '2', '3', '4', '5'):
         messages.error(request, "정확도와 업그레이드를 선택해주세요.")
         return _back(student)
-    today = timezone.localdate()
-    try:
-        built_on = parse_date(request.POST.get('built_on', '')) or today
-    except ValueError:
-        built_on = today
-    built_on = min(built_on, today)
+    built_on = _posted_date(request.POST.get('built_on', ''))
+    # 수업시작을 누른 수업일에만 체크
+    if built_on not in services.open_classes(student.division.institution).get(student.division.division, []):
+        messages.warning(request, f"{student.division.division} 수업시작을 먼저 눌러주세요.")
+        return _back(student)
 
     number, name = state['next']
     try:
@@ -183,6 +246,37 @@ def pick_robot(request, student_id):
     return _back(student)
 
 
+@require_POST
+@login_required
+def past_check(request, student_id):
+    """진도관리를 쓰기 전에 만든 로봇 체크 (점수·수업시작 없이 완료만)"""
+    student = _student_for(request, student_id)
+    if not student:
+        return HttpResponseForbidden("접근 권한이 없습니다.")
+    state = _state_of(student, services.stage_map(), services.model_map())
+    if not state or (request.POST.get('robot'), request.POST.get('stage')) != (state['robot'], state['stage']):
+        messages.warning(request, f"{student.name} 학생의 진도가 이미 바뀌었습니다. 다시 확인해주세요.")
+        return _back(student)
+
+    picked = set(request.POST.getlist('number'))
+    names = {c['number']: c['name'] for c in state['choices'] if str(c['number']) in picked}
+    mine = RobotBuild.objects.filter(student=student, robot=state['robot'], stage=state['stage'])
+    with transaction.atomic():
+        mine.filter(past=True).exclude(number__in=names).delete()
+        have = set(mine.values_list('number', flat=True))
+        RobotBuild.objects.bulk_create(
+            RobotBuild(institution=student.division.institution, student=student, student_name=student.name,
+                       grade=student.grade, class_name=student.class_name, division=student.division.division,
+                       robot=state['robot'], stage=state['stage'], number=number, name=name,
+                       past=True, checked_by=request.user)
+            for number, name in names.items() if number not in have)
+        # '시작할 로봇'으로 건너뛴 것은 이제 체크한 기록이 대신한다
+        StudentTrack.objects.update_or_create(student=student, defaults={
+            'robot': state['robot'], 'stage': state['stage'], 'start_number': 1, 'current_number': None})
+    messages.success(request, f"{student.name} 학생의 이전 완성 로봇을 저장했습니다.")
+    return _back(student)
+
+
 @login_required
 def student_history(request, student_id):
     student = _student_for(request, student_id)
@@ -192,7 +286,7 @@ def student_history(request, student_id):
     builds = list(student.robot_builds.all())
 
     months = []
-    for ym in sorted({b.built_on.strftime('%Y-%m') for b in builds}, reverse=True)[:6]:
+    for ym in sorted({b.built_on.strftime('%Y-%m') for b in builds if not b.past}, reverse=True)[:6]:
         first, after, _ = stats.month_range(ym, timezone.localdate())
         row = next((r for r in stats.monthly_stats([institution.id], first, after) if r['student_id'] == student.id), None)
         if row:

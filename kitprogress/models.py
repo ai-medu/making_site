@@ -52,6 +52,24 @@ class StudentTrack(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
 
+class ClassSession(models.Model):
+    """수업시작을 누른 기록 (학교·부·날짜당 1회). 월간 수업 횟수의 기준."""
+    institution = models.ForeignKey('teachers.TeachingInstitution', on_delete=models.CASCADE, related_name='robot_classes')
+    division = models.CharField("부", max_length=10)
+    date = models.DateField("수업일", default=timezone.localdate)
+    # 지난 수업을 나중에 입력할 때: 이 날 하루 동안 그 수업일로 진도 체크를 열어 둔다
+    opened_on = models.DateField("연 날", default=timezone.localdate)
+    started_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-date', 'division']
+        constraints = [models.UniqueConstraint(fields=['institution', 'division', 'date'], name='classsession_once_a_day')]
+
+    def __str__(self):
+        return f"{self.institution} {self.division} {self.date}"
+
+
 class RobotBuild(models.Model):
     """로봇 1개 완성 기록.
     학생 명단을 다시 올리면 Student가 새로 만들어지므로 이름·학년·반을 함께 남긴다."""
@@ -68,8 +86,10 @@ class RobotBuild(models.Model):
     name = models.CharField("로봇 이름", max_length=80)
 
     built_on = models.DateField("완성일", default=timezone.localdate)
-    accuracy = models.PositiveSmallIntegerField("정확도", choices=ACCURACY_CHOICES)
+    accuracy = models.PositiveSmallIntegerField("정확도", choices=ACCURACY_CHOICES, null=True, blank=True)
     upgrade = models.PositiveSmallIntegerField("업그레이드", choices=UPGRADE_CHOICES, default=0)
+    # 진도관리를 쓰기 전에 만든 로봇: 완료 표시만 하고 순위·수업 횟수에는 넣지 않는다
+    past = models.BooleanField("이전 완성", default=False)
     checked_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
     created_at = models.DateTimeField(auto_now_add=True)
 

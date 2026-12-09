@@ -17,6 +17,9 @@
   <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
     <h4 class="mb-0"><i class="bi bi-list-check me-2"></i>{{ institution.name }} 진도</h4>
     <div class="d-flex flex-wrap gap-2">
+      {% if groups %}
+        <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#classModal"><i class="bi bi-play-fill me-1"></i>수업시작</button>
+      {% endif %}
       {% if request.user.is_staff %}
         <a href="{% url 'kitprogress:curriculum' %}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-list-ol me-1"></i>로봇 목록</a>
       {% endif %}
@@ -25,10 +28,13 @@
     </div>
   </div>
 
-  {% for division, students in divisions %}
-    <h5 class="mt-4 mb-2">{{ division }} <span class="text-muted small">{{ students|length }}명</span></h5>
+  {% for g in groups %}
+    <h5 class="mt-4 mb-2">{{ g.name }} <span class="text-muted small">{{ g.students|length }}명</span>
+      {% if g.today %}<span class="badge bg-primary ms-1">오늘 수업 중</span>
+      {% elif g.dates %}<span class="badge bg-warning text-dark ms-1">{% for d in g.dates %}{{ d|date:"n/j" }}{% if not forloop.last %}, {% endif %}{% endfor %} 수업 입력 중</span>
+      {% else %}<span class="badge bg-secondary ms-1">수업 전</span>{% endif %}</h5>
     <div class="row g-2">
-      {% for st in students %}
+      {% for st in g.students %}
         <div class="col-12 col-md-6 col-xl-4">
           <div class="kp-card" id="s{{ st.id }}">
             <div class="d-flex justify-content-between align-items-start gap-2">
@@ -67,7 +73,9 @@
 
               <div class="d-flex flex-wrap gap-2 mt-2">
                 {% if st.state.next %}
-                  <button type="button" class="btn btn-success btn-sm flex-grow-1" data-bs-toggle="modal" data-bs-target="#doneModal"
+                  <button type="button" class="btn btn-success btn-sm flex-grow-1" data-bs-toggle="modal"
+                          data-bs-target="{% if st.class_dates %}#doneModal{% else %}#needClassModal{% endif %}"
+                          data-dates="{{ st.class_dates }}" data-division="{{ g.name }}" data-student="{{ st.id }}"
                           data-url="{% url 'kitprogress:complete' st.id %}" data-name="{{ st.name }}"
                           data-robot="{{ st.state.robot }}" data-stage="{{ st.state.stage }}"
                           data-number="{{ st.state.next.0 }}" data-title="{{ st.state.next.1 }}" data-image="{{ st.robot_image|default:'' }}">
@@ -87,6 +95,12 @@
                   <i class="bi bi-arrow-left-right"></i> 교구 변경
                 </button>
               </div>
+              <button type="button" class="btn btn-outline-success btn-sm w-100 mt-2" data-bs-toggle="modal" data-bs-target="#pastModal"
+                      data-url="{% url 'kitprogress:past_check' st.id %}" data-name="{{ st.name }}"
+                      data-robot="{{ st.state.robot }}" data-stage="{{ st.state.stage }}" data-count="{{ st.state.choices|length }}"
+                      data-finished="{{ st.state.finished }}" data-locked="{{ st.state.locked }}">
+                <i class="bi bi-check2-square"></i> 이전에 만든 로봇 체크
+              </button>
               {% if st.state.levelup %}
                 <button type="button" class="btn btn-link btn-sm p-0 mt-1 small" data-bs-toggle="modal" data-bs-target="#trackModal"
                         data-url="{% url 'kitprogress:set_track' st.id %}" data-name="{{ st.name }}"
@@ -144,12 +158,95 @@
           <input type="radio" class="btn-check" name="upgrade" id="up0" value="0" checked>
           <label class="btn btn-outline-secondary btn-sm" for="up0">없음</label>
         </div>
-        <label class="fw-semibold mb-1" for="builtOn">완성일</label>
-        <input type="date" class="form-control" id="builtOn" name="built_on" value="{{ today|date:'Y-m-d' }}" max="{{ today|date:'Y-m-d' }}">
+        <label class="fw-semibold mb-1" for="builtOn">수업일</label>
+        <select class="form-select" id="builtOn" name="built_on"></select>
       </div>
       <div class="modal-footer">
         <button type="button" class="btn btn-light" data-bs-dismiss="modal">취소</button>
         <button type="submit" class="btn btn-success px-4">완성 저장</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="modal fade" id="classModal" tabindex="-1" aria-labelledby="classModalTitle" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="classModalTitle">수업시작</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="닫기"></button>
+      </div>
+      <div class="modal-body">
+        <form method="post" action="{% url 'kitprogress:start_class' institution.id %}">
+          {% csrf_token %}
+          <div class="fw-semibold mb-1">부</div>
+          <div class="d-flex flex-wrap gap-2 mb-3">
+            {% for g in groups %}
+              <input type="checkbox" class="btn-check" name="division" id="cls{{ forloop.counter }}" value="{{ g.name }}" {% if groups|length == 1 %}checked{% endif %}>
+              <label class="btn btn-outline-primary" for="cls{{ forloop.counter }}">{{ g.name }}</label>
+            {% endfor %}
+          </div>
+          <label class="fw-semibold mb-1" for="classDate">수업일</label>
+          <input type="date" class="form-control" id="classDate" name="date" value="{{ today|date:'Y-m-d' }}" max="{{ today|date:'Y-m-d' }}">
+          <div class="form-text mb-3">지난 수업을 입력하려면 날짜를 바꿔 시작하세요.</div>
+          <button type="submit" class="btn btn-primary w-100">수업시작</button>
+        </form>
+        <div class="fw-semibold mt-4 mb-1">{{ today|date:"n" }}월 수업 기록</div>
+        <ul class="list-group">
+          {% for c in month_classes %}
+            <li class="list-group-item d-flex justify-content-between align-items-center py-1">
+              <span>{{ c.date|date:"n/j (D)" }} · {{ c.division }}</span>
+              <form method="post" action="{% url 'kitprogress:cancel_class' c.id %}" onsubmit="return confirm('이 수업 기록을 취소할까요?')">
+                {% csrf_token %}<button class="btn btn-sm btn-link text-danger">취소</button>
+              </form>
+            </li>
+          {% empty %}
+            <li class="list-group-item small text-muted">아직 수업 기록이 없습니다.</li>
+          {% endfor %}
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="needClassModal" tabindex="-1" aria-labelledby="needClassTitle" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <form method="post" action="{% url 'kitprogress:start_class' institution.id %}" class="modal-content">
+      {% csrf_token %}
+      <input type="hidden" name="division"><input type="hidden" name="student">
+      <div class="modal-header">
+        <h5 class="modal-title" id="needClassTitle"><i class="bi bi-exclamation-circle text-warning me-2"></i>수업시작이 필요합니다</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="닫기"></button>
+      </div>
+      <div class="modal-body">
+        <b data-role="division"></b> 수업을 시작해야 진도를 체크할 수 있습니다.<br>
+        <span class="small text-muted">지난 수업을 입력하려면 위의 <b>수업시작</b> 버튼에서 날짜를 바꿔주세요.</span>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-light" data-bs-dismiss="modal">닫기</button>
+        <button type="submit" class="btn btn-primary"><i class="bi bi-play-fill me-1"></i>오늘 수업시작</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="modal fade" id="pastModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+    <form method="post" class="modal-content">
+      {% csrf_token %}
+      <input type="hidden" name="robot"><input type="hidden" name="stage">
+      <div class="modal-header">
+        <h5 class="modal-title" data-role="title"></h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="닫기"></button>
+      </div>
+      <div class="modal-body">
+        <div class="small text-muted mb-2">이미 만든 로봇에 체크하세요. 점수 없이 완료만 표시하며, 월간 순위에는 넣지 않습니다.</div>
+        <button type="button" class="btn btn-light btn-sm mb-2" data-role="all">전체 선택 / 해제</button>
+        <div class="list-group" data-role="list"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-light" data-bs-dismiss="modal">취소</button>
+        <button type="submit" class="btn btn-success px-4">저장</button>
       </div>
     </form>
   </div>
@@ -184,10 +281,43 @@
 
 {{ stage_data|json_script:"stageData" }}
 {{ model_data|json_script:"modelData" }}
+{{ image_data|json_script:"imageData" }}
 <script>
 document.addEventListener('DOMContentLoaded', function () {
   const stages = JSON.parse(document.getElementById('stageData').textContent);
   const models = JSON.parse(document.getElementById('modelData').textContent);
+  const images = JSON.parse(document.getElementById('imageData').textContent);
+  const past = document.getElementById('pastModal');
+  past.addEventListener('show.bs.modal', function (e) {
+    const d = e.relatedTarget.dataset;
+    const form = this.querySelector('form');
+    form.action = d.url;
+    form.elements.robot.value = d.robot;
+    form.elements.stage.value = d.stage;
+    this.querySelector('[data-role=title]').textContent = d.name + ' · ' + d.stage + ' 이전 완성';
+    const key = d.robot + '|' + d.stage;
+    const list = models[key] || Array.from({length: Number(d.count)}, (_, i) => [i + 1, (i + 1) + '번 로봇']);
+    const finished = d.finished.split(','), locked = d.locked.split(',');
+    this.querySelector('[data-role=list]').replaceChildren(...list.map(([n, name]) => {
+      const row = document.createElement('label');
+      row.className = 'list-group-item d-flex align-items-center gap-2';
+      const box = Object.assign(document.createElement('input'), {type: 'checkbox', className: 'form-check-input m-0 flex-shrink-0', name: 'number', value: n});
+      box.checked = finished.includes(String(n));
+      box.disabled = locked.includes(String(n));
+      row.append(box);
+      if (images[key + '|' + name]) {
+        row.append(Object.assign(document.createElement('img'), {src: images[key + '|' + name], className: 'kp-thumb', alt: '', loading: 'lazy'}));
+      }
+      row.append(n + '. ' + name + (box.disabled ? ' (점수 기록 있음)' : ''));
+      return row;
+    }));
+  });
+  past.querySelector('[data-role=all]').addEventListener('click', () => {
+    const boxes = [...past.querySelectorAll('input[name=number]:not(:disabled)')];
+    const check = boxes.some(b => !b.checked);
+    boxes.forEach(b => b.checked = check);
+  });
+
   const robot = document.getElementById('trackRobot');
   const stage = document.getElementById('trackStage');
   const start = document.getElementById('trackStart');
@@ -218,11 +348,20 @@ document.addEventListener('DOMContentLoaded', function () {
     const form = this.querySelector('form');
     form.querySelectorAll('input[type=radio]').forEach(r => r.checked = r.defaultChecked);
     form.action = d.url;
+    const dates = d.dates.split(',');
+    form.elements.built_on.replaceChildren(...dates.map(v => new Option(Number(v.slice(5, 7)) + '월 ' + Number(v.slice(8)) + '일', v)));
     ['robot', 'stage', 'number'].forEach(k => form.elements[k].value = d[k]);
     this.querySelector('[data-role=title]').textContent = d.name + ' · ' + d.title;
     const image = this.querySelector('[data-role=image]');
     image.hidden = !d.image;
     if (d.image) image.src = d.image; else image.removeAttribute('src');
+  });
+  document.getElementById('needClassModal').addEventListener('show.bs.modal', function (e) {
+    const d = e.relatedTarget.dataset;
+    const form = this.querySelector('form');
+    form.elements.division.value = d.division;
+    form.elements.student.value = d.student;
+    this.querySelector('[data-role=division]').textContent = d.division;
   });
   document.querySelector('#doneModal form').addEventListener('submit', function () {
     this.querySelector('[type=submit]').disabled = true;
