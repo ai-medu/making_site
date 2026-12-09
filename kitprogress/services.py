@@ -12,6 +12,13 @@ from .models import KIT_CHOICES, KIT_NAMES, KitImage, KitModel, RobotBuild
 # 엑스로보는 XB·SD가 4단계, XW가 5단계에 이어지는 과정
 _STAGE_ORDER = {'xrobo': ['1단계', '2단계', '3단계', '4단계', 'XB단계', 'SD단계', '5단계', 'XW단계', '6단계']}
 
+# 교재 단계별 색 (제조사 레벨 표시색). 여기 없는 교구는 기본 연두색 배지
+_STAGE_COLORS = {
+    'olloai': {'1단계': '#f57921', '1.5단계': '#f59502', '2단계': '#ed1b24', '3단계': '#009ada', '4단계': '#90c320',
+               '5단계': '#6357a3', '6단계': '#236736', '7단계': '#59285f', '8단계': '#63411e'},
+    'cubo': {'1단계': '#dade01', '2단계': '#8dcceb', '3단계': '#fdc526', '4단계': '#f8a845'},
+}
+
 # 로봇 로드맵의 진행 순서 (수업자료 > 로봇 > 로드맵)
 _CONVERT_HINTS = {
     ('cubo', '4단계'): '올로AI 또는 커넥트로 전환할 수 있습니다',
@@ -147,6 +154,8 @@ def student_state(track, builds, levelup, models, stages):
         next_stage = order[order.index(stage) + 1]
     return {
         'robot': robot, 'stage': stage, 'robot_name': KIT_NAMES.get(robot, robot),
+        'color': _STAGE_COLORS.get(robot, {}).get(stage, ''),
+        'color_text': '#212529' if robot == 'cubo' else '#fff',  # 큐보는 밝은 색이라 검은 글자
         'next': following, 'total': total, 'passed': passed, 'choices': choices,
         'percent': round(passed / total * 100) if total else 0,
         'next_stage': next_stage,

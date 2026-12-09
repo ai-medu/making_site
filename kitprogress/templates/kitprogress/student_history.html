@@ -8,7 +8,7 @@
   </div>
 
   {% if state %}
-    <p class="mb-3"><span class="badge bg-success">{{ state.robot_name }} {{ state.stage }}</span>
+    <p class="mb-3"><span class="badge {% if not state.color %}bg-success{% endif %}"{% if state.color %} style="background-color: {{ state.color }}; color: {{ state.color_text }}"{% endif %}>{{ state.robot_name }} {{ state.stage }}</span>
       {% if state.next %}다음 로봇: <b>{{ state.next.1 }}</b>{% else %}단계 완료{% endif %}</p>
   {% endif %}
 
