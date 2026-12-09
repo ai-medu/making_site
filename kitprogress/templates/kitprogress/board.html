@@ -6,6 +6,14 @@
   .kp-next { font-size: 1rem; font-weight: 700; min-width: 0; }
   .kp-card .progress { height: 6px; }
   .kp-thumb { width: 56px; height: 56px; flex: none; object-fit: contain; border: 1px solid #e9ecef; border-radius: 8px; background: #fff; }
+  .kp-card .btn-sm { padding-left: .5rem !important; padding-right: .5rem !important; white-space: nowrap; }
+  /* 4열일 때: 카드가 좁으므로 사진을 위에 크게, 로봇 이름 칸은 카드 너비로 */
+  @media (min-width: 1200px) {
+    .kp-card { padding: .7rem; }
+    .kp-robotrow { flex-direction: column; }
+    .kp-robotrow .kp-thumb { width: 100%; height: 120px; border: 0; }
+    .kp-robotrow .kp-next { width: 100%; font-size: .85rem; padding-left: .5rem !important; padding-right: 1.6rem !important; background-position: right .4rem center; }
+  }
   .btn-orange { background: #fd7e14; border-color: #fd7e14; color: #fff; }
   .btn-orange:hover, .btn-orange:focus-visible { background: #e8590c; border-color: #e8590c; color: #fff; }
   .kp-stars { display: flex; flex-direction: row-reverse; justify-content: flex-end; }
@@ -37,14 +45,14 @@
       {% else %}<span class="badge bg-secondary ms-1">수업 전</span>{% endif %}</h5>
     <div class="row g-2">
       {% for st in g.students %}
-        <div class="col-12 col-md-6 col-xl-4">
+        <div class="col-12 col-md-6 col-lg-4 col-xl-3">
           <div class="kp-card" id="s{{ st.id }}">
-            <div class="d-flex justify-content-between align-items-start gap-2">
-              <div>
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-1">
+              <div class="text-nowrap">
                 <a href="{% url 'kitprogress:student_history' st.id %}" class="fw-bold text-decoration-none">{{ st.name }}</a>
                 <span class="text-muted small">{{ st.grade }}-{{ st.class_name }} {{ st.number }}번</span>
               </div>
-              <div class="d-flex flex-wrap justify-content-end align-items-center gap-1">
+              <div class="d-flex flex-wrap justify-content-end align-items-center gap-1 ms-auto">
                 <span class="badge bg-light text-dark border">이번 달 {{ st.month_count }}개</span>
                 {% for date, away in st.attendance %}
                   <form method="post" action="{% url 'kitprogress:toggle_absent' st.id %}" class="m-0">
@@ -65,7 +73,7 @@
               {% endif %}
 
               {% if st.state.next %}
-                <form method="post" action="{% url 'kitprogress:pick_robot' st.id %}" class="mt-2 d-flex align-items-center gap-2">
+                <form method="post" action="{% url 'kitprogress:pick_robot' st.id %}" class="mt-2 d-flex align-items-center gap-2 kp-robotrow">
                   {% if st.robot_image %}<img src="{{ st.robot_image }}" alt="{{ st.state.next.1 }}" class="kp-thumb" loading="lazy">{% endif %}
                   {% csrf_token %}
                   <input type="hidden" name="robot" value="{{ st.state.robot }}">
