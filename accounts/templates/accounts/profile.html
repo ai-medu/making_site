@@ -151,18 +151,18 @@
 
                         <div class="mb-3">
                             <label class="form-label"><i class="bi bi-calendar-event"></i> 생년월일</label>
-                            <input type="date" name="birth_date" value="{{ user.profile.birth_date|date:'Y-m-d' }}" class="form-control">
+                            <input type="date" name="birth_date" value="{{ user.profile.birth_date|date:'Y-m-d' }}" class="form-control" required>
                         </div>
 
                         <div class="mb-3">
                             <label class="form-label"><i class="bi bi-telephone"></i> 전화번호</label>
-                            <input type="text" name="phone_number" value="{{ user.profile.phone_number|default_if_none:'' }}" class="form-control">
+                            <input type="tel" name="phone_number" value="{% if user.profile.phone_number != '010--' %}{{ user.profile.phone_number|default_if_none:'' }}{% endif %}" class="form-control" placeholder="010-1234-5678" required>
                         </div>
 
                         <div class="mb-3">
                             <label class="form-label"><i class="bi bi-mailbox"></i> 우편번호</label>
                             <div class="input-group">
-                                <input type="text" name="postcode" id="postcode" value="{{ user.profile.postcode|default_if_none:'' }}" class="form-control">
+                                <input type="text" name="postcode" id="postcode" value="{{ user.profile.postcode|default_if_none:'' }}" class="form-control" required>
                                 <button type="button" class="btn btn-secondary" onclick="execDaumPostcode()">
                                   <i class="bi bi-search"></i> 주소 찾기
                                 </button>
@@ -171,7 +171,7 @@
 
                         <div class="mb-3">
                             <label class="form-label"><i class="bi bi-geo-alt"></i> 주소</label>
-                            <input type="text" name="address" id="address" value="{{ user.profile.address|default_if_none:'' }}" class="form-control">
+                            <input type="text" name="address" id="address" value="{{ user.profile.address|default_if_none:'' }}" class="form-control" required>
                         </div>
 
                         <div class="mb-3">

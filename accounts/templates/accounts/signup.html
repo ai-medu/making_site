@@ -22,10 +22,12 @@
 
                 <form method="post">
                     {% csrf_token %}
+                    {% include "accounts/_form_errors.html" %}
+                    <p class="small text-muted"><span class="text-danger">*</span> 표시는 필수 입력입니다.</p>
 
                     <!-- 이메일 -->
                     <div class="mb-3">
-                        <label class="form-label">이메일 (로그인 아이디)</label>
+                        <label class="form-label">이메일 (로그인 아이디) <span class="text-danger">*</span></label>
                         <div class="input-group mb-2">
                             <input type="text" id="email_id" class="form-control" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="이메일 아이디">
                             <span class="input-group-text">@</span>
@@ -43,19 +45,19 @@
                         <div id="username-check-msg" class="form-text"></div> <!-- ✅ 중복체크 메시지 -->
                     </div>
 
-                    <input type="hidden" id="id_email" name="email">
+                    <input type="hidden" id="id_email" name="email" value="{{ form.email.value|default_if_none:'' }}">
                     
 
                     <!-- 비밀번호 -->
                     <div class="mb-3">
-                        <label class="form-label">비밀번호</label>
+                        <label class="form-label">비밀번호 <span class="text-danger">*</span></label>
                         {{ form.password1|add_class:"form-control" }}
                         <div class="form-text" id="password-guidance">※ 영문, 숫자, 특수문자를 포함해 8자 이상</div>
                         <div id="password-strength" class="form-text"></div>
                     </div>
 
                     <div class="mb-3">
-                        <label class="form-label">비밀번호 확인</label>
+                        <label class="form-label">비밀번호 확인 <span class="text-danger">*</span></label>
                         {{ form.password2|add_class:"form-control" }}
                         <div id="password-match" class="form-text"></div>
                     </div>
@@ -65,36 +67,7 @@
                         {{ form.user_type|add_class:"form-select" }}
                     </div>
 
-                    <!-- 이름 -->
-                    <div class="mb-3">
-                        <label class="form-label">이름</label>
-                        {{ form.first_name|add_class:"form-control" }}
-                        {{ form.first_name.errors }}
-                    </div>
-
-                    <div class="mb-3">
-                        <label class="form-label">생년월일</label>
-                        {{ form.birth_date|add_class:"form-control" }}
-                    </div>
-
-                    <!-- 전화번호 -->
-                    <div class="mb-3">
-                        <label class="form-label">전화번호</label>
-                        <div class="input-group">
-                            <select id="phone_start" class="form-select" style="max-width: 90px;">
-                                <option value="010" selected>010</option>
-                                <option value="011">011</option>
-                                <option value="016">016</option>
-                                <option value="017">017</option>
-                                <option value="018">018</option>
-                                <option value="019">019</option>
-                            </select>
-                            <input type="text" id="phone_middle" class="form-control" maxlength="4" placeholder="1234">
-                            <input type="text" id="phone_end" class="form-control" maxlength="4" placeholder="5678">
-                        </div>
-                    </div>
-
-                    <input type="hidden" id="id_phone_number" name="phone_number">
+                    {% include "accounts/_member_fields.html" %}
 
                     <!-- ✅ 자녀 정보 입력 영역 -->
                     <div id="children-wrapper" class="mb-3" style="display:none;">
@@ -110,24 +83,6 @@
                     </button>
                     </div>
                     
-                    <div class="mb-3">
-                        <label class="form-label">우편번호</label>
-                        <div class="input-group">
-                            {{ form.postcode|add_class:"form-control" }}
-                            <button type="button" class="btn btn-secondary" onclick="execDaumPostcode()">주소 찾기</button>
-                        </div>
-                    </div>
-
-                    <div class="mb-3">
-                        <label class="form-label">주소</label>
-                        {{ form.address|add_class:"form-control" }}
-                    </div>
-
-                    <div class="mb-3">
-                        <label class="form-label">상세주소</label>
-                        {{ form.detail_address|add_class:"form-control" }}
-                    </div>
-
                     <button type="submit" class="btn btn-primary w-100">가입하기</button>
                 </form>
 
@@ -138,17 +93,15 @@
 </div>
 
 <!-- JS 코드 -->
-<script src="https://t1.daumcdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js"></script>
 <script>
-function execDaumPostcode() {
-    new daum.Postcode({
-        oncomplete: function(data) {
-            document.getElementById('id_postcode').value = data.zonecode;
-            document.getElementById('id_address').value = data.address;
-            document.getElementById('id_detail_address').focus();
-        }
-    }).open();
-}
+// 입력 오류로 다시 보여줄 때 이메일 칸을 채워 준다
+(function () {
+    const [id, domain] = document.getElementById('id_email').value.split('@');
+    if (domain) {
+        document.getElementById('email_id').value = id;
+        document.getElementById('email_domain').value = domain;
+    }
+})();
 
 document.getElementById('domain_select').addEventListener('change', function() {
     const domainInput = document.getElementById('email_domain');
@@ -161,13 +114,6 @@ document.getElementById('domain_select').addEventListener('change', function() {
         domainInput.readOnly = true;
     }
 });
-
-document.getElementById('phone_middle').addEventListener('input', onlyNumber);
-document.getElementById('phone_end').addEventListener('input', onlyNumber);
-
-function onlyNumber(e) {
-    e.target.value = e.target.value.replace(/[^0-9]/g, '');
-}
 
 const pw = document.getElementById('id_password1');
 const pw2 = document.getElementById('id_password2');
@@ -208,9 +154,6 @@ document.querySelector('form').addEventListener('submit', function(e) {
         return;
     }
     document.getElementById('id_email').value = `${emailId}@${emailDomain}`;
-
-    const phone = `${document.getElementById('phone_start').value}-${document.getElementById('phone_middle').value}-${document.getElementById('phone_end').value}`;
-    document.getElementById('id_phone_number').value = phone;
 });
 
 // ✅ 아이디(이메일) 중복체크

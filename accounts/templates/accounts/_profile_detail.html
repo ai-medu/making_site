@@ -1,0 +1,28 @@
+<dl class="row mb-0 small">
+  <dt class="col-4">이름</dt><dd class="col-8">{{ u.first_name|default:"-" }}</dd>
+  <dt class="col-4">아이디</dt><dd class="col-8 text-break">{{ u.username }}</dd>
+  <dt class="col-4">이메일</dt><dd class="col-8 text-break">{{ u.email|default:"-" }}</dd>
+  <dt class="col-4">유형</dt><dd class="col-8">{% if u.is_staff %}관리자{% elif u.profile %}{{ u.profile.get_user_type_display }}{% elif u.institution_profile %}기관{% else %}-{% endif %}</dd>
+
+  {% if u.profile %}
+    <dt class="col-4">생년월일</dt><dd class="col-8">{{ u.profile.birth_date|date:"Y-m-d"|default:"-" }}</dd>
+    <dt class="col-4">전화번호</dt>
+    <dd class="col-8">{% if u.profile.phone_number and u.profile.phone_number != "010--" %}<a href="tel:{{ u.profile.phone_number }}">{{ u.profile.phone_number }}</a>{% else %}-{% endif %}</dd>
+    <dt class="col-4">주소</dt>
+    <dd class="col-8">{% if u.profile.address %}{% if u.profile.postcode %}({{ u.profile.postcode }}) {% endif %}{{ u.profile.address }} {{ u.profile.detail_address }}{% else %}-{% endif %}</dd>
+    <dt class="col-4">가입 사유</dt><dd class="col-8" style="white-space: pre-line;">{{ u.profile.join_reason|default:"-" }}</dd>
+    <dt class="col-4">카카오</dt>
+    <dd class="col-8 text-break">{% if u.profile.kakao_id %}연동{% if u.profile.kakao_name %} · {{ u.profile.kakao_name }}{% endif %}{% if u.profile.kakao_email %} · {{ u.profile.kakao_email }}{% endif %}{% else %}미연동{% endif %}</dd>
+  {% endif %}
+
+  {% if u.institution_profile %}
+    <dt class="col-4">기관명</dt><dd class="col-8">{{ u.institution_profile.institution_name }}</dd>
+    <dt class="col-4">담당자</dt><dd class="col-8">{{ u.institution_profile.contact_name }} {{ u.institution_profile.contact_phone }}</dd>
+    <dt class="col-4">기관 전화</dt><dd class="col-8">{{ u.institution_profile.office_phone|default:"-" }}</dd>
+    <dt class="col-4">기관 주소</dt><dd class="col-8">{{ u.institution_profile.address|default:"-" }} {{ u.institution_profile.detail_address }}</dd>
+  {% endif %}
+
+  <dt class="col-4">상태</dt><dd class="col-8">{% if u.is_active %}승인 완료{% elif u.profile.suspended_at %}정지{% if u.profile.suspend_reason %} ({{ u.profile.suspend_reason }}){% endif %}{% else %}승인 대기{% endif %}</dd>
+  <dt class="col-4">가입일</dt><dd class="col-8">{{ u.date_joined|date:"Y-m-d H:i" }}</dd>
+  <dt class="col-4 mb-0">최근 로그인</dt><dd class="col-8 mb-0">{{ u.last_login|date:"Y-m-d H:i"|default:"-" }}</dd>
+</dl>

@@ -61,6 +61,7 @@ urlpatterns = [
     path("notices/", include("notices.urls")),
     path("oauth/kakao/callback/", accounts_views.kakao_callback, name="kakao_callback"),
     path('oauth/kakao/login/', kakao_login, name='kakao_login'),
+    path('oauth/kakao/signup/', accounts_views.kakao_signup, name='kakao_signup'),
     path("courses/", include("courses.urls")),
     path("lotto/", include("lotto_predictor.urls")),
     path('q/', include('redirects.urls')),  # ✅ QR Redirect 앱

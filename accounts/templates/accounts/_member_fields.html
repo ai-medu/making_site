@@ -1,0 +1,74 @@
+{% load widget_tweaks %}
+<!-- 회원가입(일반·카카오) 공통 입력 항목 -->
+<div class="mb-3">
+    <label class="form-label" for="id_first_name">이름 <span class="text-danger">*</span></label>
+    {{ form.first_name|add_class:"form-control" }}
+</div>
+
+<div class="mb-3">
+    <label class="form-label" for="id_birth_date">생년월일 <span class="text-danger">*</span></label>
+    {{ form.birth_date|add_class:"form-control" }}
+</div>
+
+<div class="mb-3">
+    <label class="form-label">전화번호 <span class="text-danger">*</span></label>
+    <div class="input-group">
+        <select id="phone_start" class="form-select" style="max-width: 90px;" aria-label="전화번호 앞자리">
+            <option value="010" selected>010</option>
+            <option value="011">011</option>
+            <option value="016">016</option>
+            <option value="017">017</option>
+            <option value="018">018</option>
+            <option value="019">019</option>
+        </select>
+        <input type="text" id="phone_middle" class="form-control" inputmode="numeric" maxlength="4" pattern="[0-9]{3,4}" placeholder="1234" aria-label="전화번호 가운데 자리" required>
+        <input type="text" id="phone_end" class="form-control" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" placeholder="5678" aria-label="전화번호 끝자리" required>
+    </div>
+    <input type="hidden" id="id_phone_number" name="phone_number" value="{{ form.phone_number.value|default_if_none:'' }}">
+</div>
+
+<div class="mb-3">
+    <label class="form-label" for="id_postcode">우편번호 <span class="text-danger">*</span></label>
+    <div class="input-group">
+        {{ form.postcode|add_class:"form-control" }}
+        <button type="button" class="btn btn-secondary" onclick="execDaumPostcode()">주소 찾기</button>
+    </div>
+</div>
+
+<div class="mb-3">
+    <label class="form-label" for="id_address">주소 <span class="text-danger">*</span></label>
+    {{ form.address|add_class:"form-control" }}
+</div>
+
+<div class="mb-3">
+    <label class="form-label" for="id_detail_address">상세주소</label>
+    {{ form.detail_address|add_class:"form-control" }}
+</div>
+
+<div class="mb-3">
+    <label class="form-label" for="id_join_reason">가입 사유 <span class="text-danger">*</span></label>
+    {{ form.join_reason|add_class:"form-control" }}
+</div>
+
+<script src="https://t1.daumcdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js"></script>
+<script>
+function execDaumPostcode() {
+    new daum.Postcode({
+        oncomplete: function (data) {
+            document.getElementById('id_postcode').value = data.zonecode;
+            document.getElementById('id_address').value = data.address;
+            document.getElementById('id_detail_address').focus();
+        }
+    }).open();
+}
+
+// 전화번호 세 칸 ↔ 숨은 입력칸
+(function () {
+    const hidden = document.getElementById('id_phone_number');
+    const parts = ['phone_start', 'phone_middle', 'phone_end'].map(id => document.getElementById(id));
+    const saved = hidden.value.split('-');
+    if (saved.length === 3) parts.forEach((el, i) => { if (saved[i]) el.value = saved[i]; });
+    parts.slice(1).forEach(el => el.addEventListener('input', () => { el.value = el.value.replace(/[^0-9]/g, ''); }));
+    hidden.form.addEventListener('submit', () => { hidden.value = parts.map(el => el.value).join('-'); });
+})();
+</script>

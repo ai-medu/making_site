@@ -217,17 +217,21 @@
               <td>{{ forloop.counter0|add:page_obj.start_index }}</td>
               
               <td class="fw-semibold">
-                {% if u.first_name %}
-                  {{ u.first_name }}
-                {% elif u.profile and u.profile.kakao_name %}
-                  {{ u.profile.kakao_name }}
-                {% elif u.institution_profile and u.institution_profile.contact_name %}
-                  {{ u.institution_profile.contact_name }}
-                {% else %}
-                  <span class="text-muted fst-italic">
-                    {% if 'kakao_' in u.username %}카카오 유저{% else %}{{ u.username }}{% endif %}
-                  </span>
-                {% endif %}
+                <button type="button" class="btn btn-link p-0 fw-semibold text-decoration-none text-start"
+                        data-bs-toggle="modal" data-bs-target="#profileModal" data-profile="profile{{ u.id }}">
+                  {% if u.first_name %}
+                    {{ u.first_name }}
+                  {% elif u.profile and u.profile.kakao_name %}
+                    {{ u.profile.kakao_name }}
+                  {% elif u.institution_profile and u.institution_profile.contact_name %}
+                    {{ u.institution_profile.contact_name }}
+                  {% else %}
+                    <span class="text-muted fst-italic">
+                      {% if 'kakao_' in u.username %}카카오 유저{% else %}{{ u.username }}{% endif %}
+                    </span>
+                  {% endif %}
+                </button>
+                <template id="profile{{ u.id }}">{% include "accounts/_profile_detail.html" %}</template>
               </td>
 
               <td>
@@ -353,7 +357,29 @@
   </div>
 </div>
 
+<!-- 회원 프로필 보기 -->
+<div class="modal fade" id="profileModal" tabindex="-1" aria-labelledby="profileModalTitle" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="profileModalTitle"><i class="bi bi-person-vcard me-2"></i>회원 프로필</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="닫기"></button>
+      </div>
+      <div class="modal-body" id="profileModalBody"></div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">닫기</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <!-- JS -->
+<script>
+document.getElementById("profileModal").addEventListener("show.bs.modal", (event) => {
+  const source = document.getElementById(event.relatedTarget.dataset.profile);
+  document.getElementById("profileModalBody").replaceChildren(source.content.cloneNode(true));
+});
+</script>
 <script>
 const form = document.getElementById("filterForm");
 const searchInput = form ? form.querySelector('input[name="q"]') : null;

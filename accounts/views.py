@@ -49,6 +49,8 @@ from .forms import InstitutionSignUpForm
 from django.views.decorators.http import require_POST
 
 from django.urls import reverse
+from django.db import transaction
+from .forms import MemberInfoForm
 
 def kakao_login(request):
     client_id = settings.KAKAO_REST_API_KEY
@@ -171,36 +173,85 @@ def kakao_callback(request):
             messages.success(request, f"{profile.user.first_name or profile.user.username}님, 환영합니다!")
             return redirect("home")
         else:
-            # 신규 가입 처리: 강사로 가입, 아이디는 카카오 계정 이메일 (이메일을 못 받으면 kakao_번호)
-            real_name = (kakao_account.get("name") or nickname or "").strip()
+            # 신규 가입: 계정은 바로 만들지 않고, 추가 정보를 입력받는 화면으로 보낸다
             mail = (email or "").strip().lower()
             if mail and User.objects.filter(username__iexact=mail).exists():
                 messages.error(request, f"이미 {mail} 아이디로 가입된 계정이 있습니다. 해당 아이디로 로그인한 뒤 마이페이지에서 카카오 계정을 연동해주세요.")
                 return redirect("login")
-            username = mail if mail else f"kakao_{kakao_id}"
-            if User.objects.filter(username=username).exists():
-                username = f"{username}_{kakao_id[:5]}"
-
-            user = User.objects.create_user(
-                username=username,
-                email=mail,
-                first_name=real_name,
-                is_active=False # 관리자 승인 대기
-            )
-            Profile.objects.create(user=user, user_type="teacher", kakao_id=kakao_id, kakao_name=nickname, kakao_email=mail or None)
-
-            # 토큰 저장
-            KakaoToken.objects.update_or_create(
-                user=user,
-                defaults={
+            request.session[KAKAO_SIGNUP_KEY] = {
+                "kakao_id": kakao_id,
+                "nickname": nickname,
+                "name": (kakao_account.get("name") or nickname or "").strip(),
+                "email": mail,
+                "at": timezone.now().timestamp(),
+                "token": {
                     "access_token": token_json["access_token"],
                     "refresh_token": token_json.get("refresh_token", ""),
                     "expires_in": token_json.get("expires_in", 0),
                     "refresh_token_expires_in": token_json.get("refresh_token_expires_in", 0),
-                }
-            )
+                },
+            }
+            return redirect("kakao_signup")
+
+
+KAKAO_SIGNUP_KEY = "kakao_signup"
+
+
+def _notify_signup(user, join_reason):
+    """관리자에게 가입 승인 요청 메일"""
+    email = EmailMessage(
+        subject='[메듀사] 새로운 회원 가입 승인 요청',
+        body=(f'새 가입 요청:\n이름: {user.first_name}\n아이디: {user.username}\n'
+              f'가입 사유: {join_reason}\n회원목록에서 확인 후 승인해주세요.'),
+        from_email=settings.DEFAULT_FROM_EMAIL,
+        to=['robotmaking@naver.com'],
+    )
+    email.content_subtype = "plain"
+    email.encoding = 'utf-8'
+    email.send(fail_silently=True)
+
+
+def kakao_signup(request):
+    """카카오 인증을 마친 신규 회원의 추가 정보 입력. 저장해야 가입 신청이 된다."""
+    if request.user.is_authenticated:
+        return redirect("home")
+    pending = request.session.get(KAKAO_SIGNUP_KEY)
+    if not pending or timezone.now().timestamp() - pending["at"] > 30 * 60:
+        request.session.pop(KAKAO_SIGNUP_KEY, None)
+        messages.error(request, "카카오 인증 시간이 지났습니다. 카카오 회원가입을 다시 눌러주세요.")
+        return redirect("login")
+
+    kakao_id, mail = pending["kakao_id"], pending["email"]
+    if request.method == "POST":
+        form = MemberInfoForm(request.POST)
+        if form.is_valid():
+            data = form.cleaned_data
+            if (Profile.objects.filter(kakao_id=kakao_id).exists()
+                    or (mail and User.objects.filter(username__iexact=mail).exists())):
+                request.session.pop(KAKAO_SIGNUP_KEY, None)
+                messages.error(request, "이미 가입 신청된 계정입니다.")
+                return redirect("login")
+            username = mail or f"kakao_{kakao_id}"
+            if User.objects.filter(username=username).exists():
+                username = f"{username}_{kakao_id[:5]}"
+            with transaction.atomic():
+                user = User.objects.create_user(
+                    username=username, email=mail, first_name=data["first_name"],
+                    is_active=False)  # 관리자 승인 대기
+                Profile.objects.create(
+                    user=user, user_type="teacher", kakao_id=kakao_id,
+                    kakao_name=pending["nickname"], kakao_email=mail or None,
+                    **{key: data[key] for key in ("birth_date", "phone_number", "postcode",
+                                                  "address", "detail_address", "join_reason")})
+                KakaoToken.objects.update_or_create(user=user, defaults=pending["token"])
+            request.session.pop(KAKAO_SIGNUP_KEY, None)
+            _notify_signup(user, data["join_reason"])
             messages.success(request, "카카오 계정으로 가입 신청이 완료되었습니다. 관리자 승인 후 이용 가능합니다.")
             return redirect("login")
+    else:
+        form = MemberInfoForm(initial={"first_name": pending["name"]})
+    return render(request, "accounts/kakao_signup.html", {"form": form, "kakao_email": mail})
+
 
 def _fill_kakao_email(user, profile):
     """연동은 돼 있는데 카카오 계정(이메일)이 저장 안 된 경우, 저장된 토큰으로 한 번 조회해 채운다"""
@@ -446,14 +497,14 @@ def profile(request):
         _fill_kakao_email(user, profile)
 
     if request.method == "POST":
-        if profile and profile.user_type in ["parent", "student", "teacher", "pre_teacher"]:
+        if profile and profile.user_type in ["parent", "student", "teacher", "pre_teacher", "center_teacher"]:
             # ✅ 일반 회원(강사/학부모/학생) 업데이트
             user.first_name = request.POST.get("first_name", user.first_name)
             profile.user_type = request.POST.get("user_type", profile.user_type)
-            profile.birth_date = request.POST.get("birth_date", profile.birth_date)
-            profile.phone_number = request.POST.get("phone_number", profile.phone_number)
-            profile.postcode = request.POST.get("postcode", profile.postcode)
-            profile.address = request.POST.get("address", profile.address)
+            profile.birth_date = request.POST.get("birth_date") or profile.birth_date
+            profile.phone_number = request.POST.get("phone_number") or profile.phone_number
+            profile.postcode = request.POST.get("postcode") or profile.postcode
+            profile.address = request.POST.get("address") or profile.address
             profile.detail_address = request.POST.get("detail_address", profile.detail_address)
 
             user.save()
@@ -504,6 +555,7 @@ def signup(request):
                 postcode=form.cleaned_data['postcode'],
                 address=form.cleaned_data['address'],
                 detail_address=form.cleaned_data['detail_address'],
+                join_reason=form.cleaned_data['join_reason'],
             )
 
             # ✅ 학부모일 경우 자녀 정보 저장
@@ -522,15 +574,7 @@ def signup(request):
             messages.success(request, "회원가입 신청이 완료되었습니다.\n관리자의 승인을 기다려주세요.")
 
             # ✅ 관리자에게 승인 요청 메일 보내기
-            email = EmailMessage(
-                subject='[사이트명] 새로운 회원 가입 승인 요청',
-                body=f'새 가입 요청:\n이름: {user.first_name}\n이메일: {user.email}\n관리 페이지에서 승인해주세요.',
-                from_email=settings.DEFAULT_FROM_EMAIL,
-                to=['robotmaking@naver.com'],
-            )
-            email.content_subtype = "plain"
-            email.encoding = 'utf-8'
-            email.send(fail_silently=True)
+            _notify_signup(user, form.cleaned_data['join_reason'])
 
             return redirect('login')
     else:
@@ -563,7 +607,7 @@ def admin_user_list(request):
     page = request.GET.get('page', 1)
 
     queryset = (
-        User.objects.select_related('profile')
+        User.objects.select_related('profile', 'institution_profile')
         .all()
         .order_by(order)
     )

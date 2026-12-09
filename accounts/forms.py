@@ -1,3 +1,6 @@
+import re
+from datetime import date
+
 from django import forms
 from django.contrib.auth.forms import AuthenticationForm
 from django.contrib.auth.forms import UserCreationForm, PasswordChangeForm
@@ -28,7 +31,32 @@ class CustomAuthenticationForm(AuthenticationForm):
                 self.inactive_notice = "관리자의 승인이 필요합니다. 승인이 완료될 때까지 기다려주세요."
             raise forms.ValidationError(self.inactive_notice, code='inactive')
 
-class SignUpForm(UserCreationForm):
+class MemberInfoForm(forms.Form):
+    """회원가입(일반·카카오)에서 공통으로 받는 정보"""
+    first_name = forms.CharField(label='이름', max_length=30)
+    birth_date = forms.DateField(label='생년월일', widget=forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d'))
+    phone_number = forms.CharField(label='전화번호', max_length=20)
+    postcode = forms.CharField(label='우편번호', max_length=10)
+    address = forms.CharField(label='주소', max_length=255)
+    detail_address = forms.CharField(label='상세주소', max_length=255, required=False)
+    join_reason = forms.CharField(
+        label='가입 사유', max_length=500,
+        widget=forms.Textarea(attrs={'rows': 3, 'placeholder': '예) 메듀랩 로봇 수업 강사로 활동하려고 합니다.'}))
+
+    def clean_birth_date(self):
+        value = self.cleaned_data['birth_date']
+        if not date(1900, 1, 1) <= value < date.today():
+            raise forms.ValidationError("생년월일을 확인해주세요.")
+        return value
+
+    def clean_phone_number(self):
+        matched = re.fullmatch(r'(01[016789])-?(\d{3,4})-?(\d{4})', self.cleaned_data['phone_number'].strip())
+        if not matched:
+            raise forms.ValidationError("휴대폰 번호를 정확히 입력해주세요.")
+        return '-'.join(matched.groups())
+
+
+class SignUpForm(MemberInfoForm, UserCreationForm):
     email = forms.EmailField(label="이메일", required=True)
     # 기존 추가 필드 유지
     user_type = forms.ChoiceField(
@@ -37,18 +65,12 @@ class SignUpForm(UserCreationForm):
             ('teacher', '강사')
             ]
         )
-    birth_date = forms.DateField(label='생년월일', widget=forms.DateInput(attrs={'type': 'date'}))
-    phone_number = forms.CharField(label='전화번호')
-    postcode = forms.CharField(label='우편번호', required=False)
-    address = forms.CharField(label='주소', required=False)
-    detail_address = forms.CharField(label='상세주소', required=False)
-    first_name = forms.CharField(label='이름', max_length=30, required=True)
 
     class Meta:
         model = User
         fields = ['first_name','email', 'password1', 'password2',
                 'user_type', 'birth_date', 'phone_number',
-                'postcode', 'address', 'detail_address']
+                'postcode', 'address', 'detail_address', 'join_reason']
 
     def clean_email(self):
         email = (self.cleaned_data.get("email") or "").strip().lower()

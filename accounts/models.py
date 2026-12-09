@@ -21,6 +21,7 @@ class Profile(models.Model):
     postcode = models.CharField(max_length=10, blank=True)
     address = models.CharField(max_length=255, blank=True)
     detail_address = models.CharField(max_length=255, blank=True)
+    join_reason = models.TextField("가입 사유", blank=True)
 
     # ✅ 카카오 연동 필드
     kakao_id = models.CharField(max_length=100, unique=True, null=True, blank=True)
