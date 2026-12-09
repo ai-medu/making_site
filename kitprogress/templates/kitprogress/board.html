@@ -14,6 +14,17 @@
     .kp-robotrow .kp-thumb { width: 100%; height: 120px; border: 0; }
     .kp-robotrow .kp-next { width: 100%; font-size: .85rem; padding-left: .5rem !important; padding-right: 1.6rem !important; background-position: right .4rem center; }
   }
+  .kp-bar { display: flex; align-items: center; gap: .5rem; width: 100%; border: 0; border-radius: 10px; padding: .7rem 1rem;
+            color: #fff; font-size: 1.15rem; font-weight: 700; text-align: left; scroll-margin-top: 90px; }
+  .kp-bar-1 { background: #1d4ed8; }
+  .kp-bar-2 { background: #0f766e; }
+  .kp-bar-3 { background: #6d28d9; }
+  .kp-bar .badge { font-size: .8rem; }
+  .kp-bar .kp-fold { margin-left: auto; font-size: .9rem; font-weight: 400; white-space: nowrap; }
+  .kp-bar .kp-fold .bi { display: inline-block; transition: transform .2s; }
+  .kp-bar.collapsed .kp-fold .bi { transform: rotate(-90deg); }
+  .kp-bar .kp-fold span::after { content: '접기'; }
+  .kp-bar.collapsed .kp-fold span::after { content: '펼치기'; }
   .btn-orange { background: #fd7e14; border-color: #fd7e14; color: #fff; }
   .btn-orange:hover, .btn-orange:focus-visible { background: #e8590c; border-color: #e8590c; color: #fff; }
   .kp-stars { display: flex; flex-direction: row-reverse; justify-content: flex-end; }
@@ -39,10 +50,15 @@
   </div>
 
   {% for g in groups %}
-    <h5 class="mt-4 mb-2">{{ g.name }} <span class="text-muted small">{{ g.students|length }}명</span>
-      {% if g.today %}<span class="badge bg-primary ms-1">오늘 수업 중</span>
-      {% elif g.dates %}<span class="badge bg-warning text-dark ms-1">{% for d in g.dates %}{{ d|date:"n/j" }}{% if not forloop.last %}, {% endif %}{% endfor %} 수업 입력 중</span>
-      {% else %}<span class="badge bg-secondary ms-1">수업 전</span>{% endif %}</h5>
+    <button type="button" class="kp-bar kp-bar-{% cycle '1' '2' '3' %} mt-4 mb-2" data-bs-toggle="collapse" data-bs-target="#division{{ forloop.counter }}"
+            data-division="{{ g.name }}" aria-expanded="true" aria-controls="division{{ forloop.counter }}">
+      <span>{{ g.name }}</span><span class="fw-normal">{{ g.students|length }}명</span>
+      {% if g.today %}<span class="badge bg-white text-dark">오늘 수업 중</span>
+      {% elif g.dates %}<span class="badge bg-warning text-dark">{% for d in g.dates %}{{ d|date:"n/j" }}{% if not forloop.last %}, {% endif %}{% endfor %} 수업 입력 중</span>
+      {% else %}<span class="badge bg-dark bg-opacity-25">수업 전</span>{% endif %}
+      <span class="kp-fold"><span></span> <i class="bi bi-chevron-down" aria-hidden="true"></i></span>
+    </button>
+    <div class="collapse show" id="division{{ forloop.counter }}">
     <div class="row g-2">
       {% for st in g.students %}
         <div class="col-12 col-md-6 col-lg-4 col-xl-3">
@@ -149,6 +165,7 @@
           </div>
         </div>
       {% endfor %}
+    </div>
     </div>
   {% empty %}
     <div class="alert alert-secondary">
@@ -518,6 +535,28 @@ document.addEventListener('DOMContentLoaded', function () {
     this.querySelector('[data-role=division]').textContent = d.division;
     form.querySelectorAll('input[name=minutes]').forEach(r => r.checked = r.value === d.minutes);
   });
+  // 접어 둔 부는 기억해 둔다. 저장 후 돌아온 학생이 접힌 부에 있으면 펼친다
+  const foldKey = 'kpFolded{{ institution.id }}';
+  let folded = [];
+  try { folded = JSON.parse(localStorage.getItem(foldKey)) || []; } catch (e) {}
+  const target = location.hash && document.getElementById(location.hash.slice(1));
+  document.querySelectorAll('.kp-bar').forEach(bar => {
+    const panel = document.querySelector(bar.dataset.bsTarget);
+    const name = bar.dataset.division;
+    const remember = closed => {
+      folded = folded.filter(n => n !== name).concat(closed ? [name] : []);
+      try { localStorage.setItem(foldKey, JSON.stringify(folded)); } catch (e) {}
+    };
+    if (folded.includes(name) && !(target && panel.contains(target))) {
+      panel.classList.remove('show');
+      bar.classList.add('collapsed');
+      bar.setAttribute('aria-expanded', 'false');
+    }
+    panel.addEventListener('hidden.bs.collapse', () => remember(true));
+    panel.addEventListener('shown.bs.collapse', () => remember(false));
+  });
+  if (target) target.scrollIntoView();
+
   const loaded = Date.now();
   setInterval(() => {
     const passed = Math.floor((Date.now() - loaded) / 60000);
