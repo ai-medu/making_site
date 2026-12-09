@@ -3,9 +3,13 @@
 <style>
   .kp-card { border: 1px solid #e9ecef; border-radius: 12px; background: #fff; padding: .8rem .9rem; height: 100%; scroll-margin-top: 90px; word-break: keep-all; }
   .kp-card:target { border-color: #198754; box-shadow: 0 0 0 3px rgba(25,135,84,.18); }
-  .kp-next { font-size: 1.1rem; font-weight: 700; }
+  .kp-next { font-size: 1rem; font-weight: 700; min-width: 0; }
   .kp-card .progress { height: 6px; }
-  .kp-pick .btn { min-width: 3.2rem; }
+  .kp-thumb { width: 56px; height: 56px; flex: none; object-fit: contain; border: 1px solid #e9ecef; border-radius: 8px; background: #fff; }
+  .kp-stars { display: flex; flex-direction: row-reverse; justify-content: flex-end; }
+  .kp-stars label { cursor: pointer; font-size: 2.2rem; line-height: 1; padding: .25rem .3rem; color: #d7dbdf; }
+  .kp-stars input:checked ~ label { color: #ffb400; }
+  .kp-stars input:focus-visible + label { outline: 2px solid #0d6efd; border-radius: 6px; }
 </style>
 {% endblock %}
 {% block content %}
@@ -45,7 +49,8 @@
               {% endif %}
 
               {% if st.state.next %}
-                <form method="post" action="{% url 'kitprogress:pick_robot' st.id %}" class="mt-2">
+                <form method="post" action="{% url 'kitprogress:pick_robot' st.id %}" class="mt-2 d-flex align-items-center gap-2">
+                  {% if st.robot_image %}<img src="{{ st.robot_image }}" alt="{{ st.state.next.1 }}" class="kp-thumb" loading="lazy">{% endif %}
                   {% csrf_token %}
                   <input type="hidden" name="robot" value="{{ st.state.robot }}">
                   <input type="hidden" name="stage" value="{{ st.state.stage }}">
@@ -65,7 +70,7 @@
                   <button type="button" class="btn btn-success btn-sm flex-grow-1" data-bs-toggle="modal" data-bs-target="#doneModal"
                           data-url="{% url 'kitprogress:complete' st.id %}" data-name="{{ st.name }}"
                           data-robot="{{ st.state.robot }}" data-stage="{{ st.state.stage }}"
-                          data-number="{{ st.state.next.0 }}" data-title="{{ st.state.next.1 }}">
+                          data-number="{{ st.state.next.0 }}" data-title="{{ st.state.next.1 }}" data-image="{{ st.robot_image|default:'' }}">
                     <i class="bi bi-check-lg"></i> 완성
                   </button>
                 {% elif st.state.next_stage %}
@@ -116,23 +121,28 @@
       {% csrf_token %}
       <input type="hidden" name="robot"><input type="hidden" name="stage"><input type="hidden" name="number">
       <div class="modal-header">
+        <img data-role="image" class="kp-thumb me-2" alt="" hidden>
         <h5 class="modal-title" data-role="title"></h5>
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="닫기"></button>
       </div>
       <div class="modal-body">
         <div class="fw-semibold mb-1">정확도</div>
-        <div class="btn-group w-100 kp-pick mb-3" role="group">
-          {% for i in "12345" %}
+        <div class="kp-stars mb-3" role="radiogroup" aria-label="정확도">
+          {% for i in "54321" %}
             <input type="radio" class="btn-check" name="accuracy" id="acc{{ i }}" value="{{ i }}" required>
-            <label class="btn btn-outline-success" for="acc{{ i }}">{{ i }}점</label>
+            <label for="acc{{ i }}" title="{{ i }}점"><i class="bi bi-star-fill" aria-hidden="true"></i><span class="visually-hidden">{{ i }}점</span></label>
           {% endfor %}
         </div>
         <div class="fw-semibold mb-1">업그레이드</div>
-        <div class="btn-group w-100 kp-pick mb-3" role="group">
-          {% for value, label in upgrade_choices %}
-            <input type="radio" class="btn-check" name="upgrade" id="up{{ value }}" value="{{ value }}" required>
-            <label class="btn btn-outline-primary" for="up{{ value }}">{{ label }}</label>
-          {% endfor %}
+        <div class="d-flex align-items-center gap-3 mb-3">
+          <div class="kp-stars" role="radiogroup" aria-label="업그레이드">
+            {% for i in "54321" %}
+              <input type="radio" class="btn-check" name="upgrade" id="up{{ i }}" value="{{ i }}">
+              <label for="up{{ i }}" title="별 {{ i }}개"><i class="bi bi-star-fill" aria-hidden="true"></i><span class="visually-hidden">별 {{ i }}개</span></label>
+            {% endfor %}
+          </div>
+          <input type="radio" class="btn-check" name="upgrade" id="up0" value="0" checked>
+          <label class="btn btn-outline-secondary btn-sm" for="up0">없음</label>
         </div>
         <label class="fw-semibold mb-1" for="builtOn">완성일</label>
         <input type="date" class="form-control" id="builtOn" name="built_on" value="{{ today|date:'Y-m-d' }}" max="{{ today|date:'Y-m-d' }}">
@@ -206,10 +216,13 @@ document.addEventListener('DOMContentLoaded', function () {
   document.getElementById('doneModal').addEventListener('show.bs.modal', function (e) {
     const d = e.relatedTarget.dataset;
     const form = this.querySelector('form');
-    form.querySelectorAll('input[type=radio]').forEach(r => r.checked = false);
+    form.querySelectorAll('input[type=radio]').forEach(r => r.checked = r.defaultChecked);
     form.action = d.url;
     ['robot', 'stage', 'number'].forEach(k => form.elements[k].value = d[k]);
     this.querySelector('[data-role=title]').textContent = d.name + ' · ' + d.title;
+    const image = this.querySelector('[data-role=image]');
+    image.hidden = !d.image;
+    if (d.image) image.src = d.image; else image.removeAttribute('src');
   });
   document.querySelector('#doneModal form').addEventListener('submit', function () {
     this.querySelector('[type=submit]').disabled = true;

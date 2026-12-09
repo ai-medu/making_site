@@ -1,6 +1,11 @@
 {% extends "base.html" %}
+{% block extra_css %}
+<style>
+  .kp-thumb { width: 56px; height: 56px; flex: none; object-fit: contain; border: 1px solid #e9ecef; border-radius: 8px; background: #fff; }
+</style>
+{% endblock %}
 {% block content %}
-<div class="container mt-4">
+<div class="container mt-4" style="word-break: keep-all;">
   <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
     <h4 class="mb-0"><i class="bi bi-list-ol me-2"></i>단계별 로봇 목록</h4>
     <a href="{% url 'kitprogress:institution_list' %}" class="btn btn-outline-secondary btn-sm">진도관리</a>
@@ -11,12 +16,14 @@
       <li class="nav-item"><a class="nav-link py-1 {% if key == robot %}active{% endif %}" href="?robot={{ key }}">{{ label }}</a></li>
     {% endfor %}
   </ul>
-  <p class="text-muted small">교재 순서대로 한 줄에 로봇 하나씩 적고 저장하세요. 이미 완성 체크한 기록의 이름은 바뀌지 않습니다.</p>
+  <p class="text-muted small">교재 순서대로 한 줄에 로봇 하나씩 적고 저장하세요. 이미 완성 체크한 기록의 이름은 바뀌지 않습니다.<br>
+  로봇 사진은 이름을 저장한 뒤 각 단계의 <b>사진</b>을 열어 올리세요. 여러 장을 한 번에 올릴 때는 파일 이름을 로봇 번호(1.jpg, 2.jpg …)로 하면 자동으로 맞춰집니다.</p>
 
   <div class="row g-3">
     {% for b in blocks %}
       <div class="col-12 col-md-6 col-lg-4">
-        <form method="post" class="card shadow-sm h-100">
+        <div class="card shadow-sm h-100">
+        <form method="post">
           {% csrf_token %}
           <input type="hidden" name="robot" value="{{ robot }}">
           <input type="hidden" name="stage" value="{{ b.stage }}">
@@ -27,12 +34,64 @@
           <div class="card-body">
             <textarea name="names" class="form-control" rows="12" aria-label="{{ b.stage }} 로봇 이름">{{ b.names }}</textarea>
           </div>
-          <div class="card-footer text-end"><button class="btn btn-primary btn-sm">저장</button></div>
+          <div class="px-3 pb-3 text-end"><button class="btn btn-primary btn-sm">이름 저장</button></div>
         </form>
+        {% if b.robots %}
+          <details class="border-top">
+            <summary class="px-3 py-2"><i class="bi bi-image me-1"></i>사진 {{ b.photos }} / {{ b.count }}</summary>
+            <form method="post" enctype="multipart/form-data" class="px-3 pb-3">
+              {% csrf_token %}
+              <input type="hidden" name="action" value="photos">
+              <input type="hidden" name="robot" value="{{ robot }}">
+              <input type="hidden" name="stage" value="{{ b.stage }}">
+              <label class="form-label small fw-semibold mb-1">여러 장 한 번에</label>
+              <input type="file" name="bulk" accept="image/*" multiple class="form-control form-control-sm mb-3">
+              {% for r in b.robots %}
+                <div class="d-flex align-items-center gap-2 mb-2">
+                  {% if r.image %}<img src="{{ r.image }}" alt="" class="kp-thumb" loading="lazy">{% else %}<span class="kp-thumb d-flex align-items-center justify-content-center text-muted"><i class="bi bi-image"></i></span>{% endif %}
+                  <div class="flex-grow-1" style="min-width:0">
+                    <div class="small">{{ r.number }}. {{ r.name }}</div>
+                    <input type="file" name="photo_{{ r.number }}" accept="image/*" class="form-control form-control-sm" aria-label="{{ r.name }} 사진">
+                    {% if r.image %}<label class="small text-danger"><input type="checkbox" name="remove_{{ r.number }}" value="1"> 사진 삭제</label>{% endif %}
+                  </div>
+                </div>
+              {% endfor %}
+              <div class="text-end"><button class="btn btn-primary btn-sm">사진 저장</button></div>
+            </form>
+          </details>
+        {% endif %}
+        </div>
       </div>
     {% empty %}
       <div class="col-12"><div class="alert alert-secondary">단계 정보가 없습니다. 단계업 안내에 단계를 먼저 추가해주세요.</div></div>
     {% endfor %}
   </div>
 </div>
+<script>
+// 휴대폰 사진은 커서 올리기 전에 브라우저에서 줄인다 (서버 업로드 용량 제한)
+document.querySelectorAll('input[type=file]').forEach(input => input.addEventListener('change', async () => {
+  const button = input.form.querySelector('button');
+  button.disabled = true;
+  const list = new DataTransfer();
+  for (const file of input.files) {
+    try {
+      const picture = await createImageBitmap(file);
+      const scale = Math.min(1, 600 / Math.max(picture.width, picture.height));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(picture.width * scale);
+      canvas.height = Math.round(picture.height * scale);
+      const context = canvas.getContext('2d');
+      context.fillStyle = '#fff';
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      context.drawImage(picture, 0, 0, canvas.width, canvas.height);
+      const blob = await new Promise(done => canvas.toBlob(done, 'image/jpeg', 0.85));
+      list.items.add(new File([blob], file.name.replace(/\.[^.]*$/, '') + '.jpg', {type: 'image/jpeg'}));
+    } catch (error) {
+      list.items.add(file);
+    }
+  }
+  input.files = list.files;
+  button.disabled = false;
+}));
+</script>
 {% endblock %}

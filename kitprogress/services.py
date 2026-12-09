@@ -1,7 +1,13 @@
-"""교구 단계 순서, 현재 단계, 다음 로봇 계산"""
+"""교구 단계 순서, 현재 단계, 다음 로봇 계산, 로봇 사진"""
+import uuid
+from io import BytesIO
+
+from django.core.files.base import ContentFile
+from PIL import Image, ImageOps
+
 from robot_LvUP.models import LevelUpGuide
 
-from .models import KIT_CHOICES, KIT_NAMES, KitModel, RobotBuild
+from .models import KIT_CHOICES, KIT_NAMES, KitImage, KitModel, RobotBuild
 
 # 엑스로보는 XB·SD가 4단계, XW가 5단계에 이어지는 과정
 _STAGE_ORDER = {'xrobo': ['1단계', '2단계', '3단계', '4단계', 'XB단계', 'SD단계', '5단계', 'XW단계', '6단계']}
@@ -35,6 +41,46 @@ def model_map():
     for m in KitModel.objects.order_by('number'):
         out.setdefault((m.robot, m.stage), []).append((m.number, m.name))
     return out
+
+
+def image_map():
+    """{(교구, 단계, 로봇 이름): 사진 주소}"""
+    return {(i.robot, i.stage, i.name): i.image.url for i in KitImage.objects.all()}
+
+
+def save_image(robot, stage, name, upload):
+    """올린 사진을 작게 줄여 저장. 그림 파일이 아니면 False."""
+    try:
+        picture = ImageOps.exif_transpose(Image.open(upload)).convert('RGBA')
+        picture.thumbnail((600, 600))
+    except (OSError, ValueError, Image.DecompressionBombError):
+        return False
+    flat = Image.new('RGB', picture.size, 'white')
+    flat.paste(picture, mask=picture)
+    data = BytesIO()
+    flat.save(data, 'JPEG', quality=85)
+
+    item = KitImage.objects.filter(robot=robot, stage=stage, name=name).first() \
+        or KitImage(robot=robot, stage=stage, name=name)
+    old = item.image.name
+    item.image.save(f'{robot}-{uuid.uuid4().hex[:12]}.jpg', ContentFile(data.getvalue()), save=True)
+    if old:
+        item.image.storage.delete(old)
+    return True
+
+
+def delete_image(robot, stage, name):
+    for item in KitImage.objects.filter(robot=robot, stage=stage, name=name):
+        item.image.delete(save=False)
+        item.delete()
+
+
+def rename_images(robot, stage, old_names, new_names):
+    """같은 자리의 이름만 고친 경우(오타 수정) 사진을 새 이름으로 옮긴다."""
+    for old, new in zip(old_names, new_names):
+        if old != new and old not in new_names and new not in old_names:
+            if not KitImage.objects.filter(robot=robot, stage=stage, name=new).exists():
+                KitImage.objects.filter(robot=robot, stage=stage, name=old).update(name=new)
 
 
 def levelup_stages(institution, students):

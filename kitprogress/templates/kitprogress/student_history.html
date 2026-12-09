@@ -36,8 +36,8 @@
             <td class="text-nowrap">{{ b.built_on|date:"Y.m.d" }}</td>
             <td>{{ b.get_robot_display }} {{ b.stage }}</td>
             <td>{{ b.number }}. {{ b.name }}</td>
-            <td>{{ b.accuracy }}점</td>
-            <td>{{ b.get_upgrade_display }}</td>
+            <td class="text-nowrap text-warning" aria-label="{{ b.accuracy }}점">{% for i in "12345" %}<i class="bi {% if forloop.counter <= b.accuracy %}bi-star-fill{% else %}bi-star{% endif %}"></i>{% endfor %}</td>
+            <td class="text-nowrap text-warning" aria-label="별 {{ b.upgrade }}개">{% for i in "12345" %}<i class="bi {% if forloop.counter <= b.upgrade %}bi-star-fill{% else %}bi-star{% endif %}"></i>{% endfor %}</td>
             <td class="text-end">
               <form method="post" action="{% url 'kitprogress:delete_build' b.id %}" onsubmit="return confirm('이 완성 체크를 취소할까요?')">
                 {% csrf_token %}<button class="btn btn-sm btn-light text-danger text-nowrap">취소</button>

@@ -1,3 +1,5 @@
+import re
+
 from django.contrib import messages
 from django.contrib.admin.views.decorators import staff_member_required
 from django.contrib.auth.decorators import login_required
@@ -14,7 +16,7 @@ from students.views import _get_accessible_institutions, apply_teacher_filter
 from teachers.models import TeachingInstitution
 
 from . import services, stats
-from .models import KIT_CHOICES, KIT_NAMES, UPGRADE_CHOICES, KitModel, RobotBuild, StudentTrack
+from .models import KIT_CHOICES, KIT_NAMES, KitModel, RobotBuild, StudentTrack
 
 
 def _can_manage(user, institution):
@@ -60,12 +62,15 @@ def board(request, institution_id):
         builds.setdefault(b.student_id, []).append(b)
     levelups = services.levelup_stages(institution, students)
     models, stages = services.model_map(), services.stage_map()
+    images = services.image_map()
 
     today = timezone.localdate()
     divisions = {}
     for st in students:
         mine = builds.get(st.id, [])
         st.state = services.student_state(getattr(st, 'kit_track', None), mine, levelups.get(st.id), models, stages)
+        if st.state and st.state['next']:
+            st.robot_image = images.get((st.state['robot'], st.state['stage'], st.state['next'][1]))
         st.month_count = sum(1 for b in mine if (b.built_on.year, b.built_on.month) == (today.year, today.month))
         st.last_build = max(mine, key=lambda b: (b.built_on, b.id)) if mine else None
         divisions.setdefault(st.division.division, []).append(st)
@@ -74,7 +79,6 @@ def board(request, institution_id):
         'institution': institution,
         'divisions': divisions.items(),
         'today': today,
-        'upgrade_choices': UPGRADE_CHOICES,
         'kit_choices': KIT_CHOICES,
         'stage_data': stages,
         'model_data': {f'{robot}|{stage}': items for (robot, stage), items in models.items()},
@@ -107,7 +111,7 @@ def complete(request, student_id):
 
     accuracy = request.POST.get('accuracy', '')
     upgrade = request.POST.get('upgrade', '')
-    if accuracy not in ('1', '2', '3', '4', '5') or upgrade not in ('0', '1', '2', '3'):
+    if accuracy not in ('1', '2', '3', '4', '5') or upgrade not in ('0', '1', '2', '3', '4', '5'):
         messages.error(request, "정확도와 업그레이드를 선택해주세요.")
         return _back(student)
     today = timezone.localdate()
@@ -243,9 +247,42 @@ def ranking(request):
     })
 
 
+def _save_photos(request, robot, stage):
+    """로봇별로 고른 사진 + 파일 이름의 번호(또는 로봇 이름)로 맞추는 여러 장 올리기"""
+    names = dict(services.model_map().get((robot, stage), []))
+    uploads, unmatched = {}, []
+    for upload in request.FILES.getlist('bulk'):
+        stem = upload.name.rsplit('.', 1)[0].strip()
+        digits = re.match(r'\d+', stem)
+        number = next((n for n, name in names.items() if name == stem), int(digits.group()) if digits else None)
+        if number in names:
+            uploads[number] = upload
+        else:
+            unmatched.append(upload.name)
+
+    removed = 0
+    for number, name in names.items():
+        if request.POST.get(f'remove_{number}'):
+            services.delete_image(robot, stage, name)
+            removed += 1
+        if f'photo_{number}' in request.FILES:
+            uploads[number] = request.FILES[f'photo_{number}']
+
+    saved = 0
+    for number, upload in uploads.items():
+        if services.save_image(robot, stage, names[number], upload):
+            saved += 1
+        else:
+            unmatched.append(upload.name)
+    messages.success(request, f"{KIT_NAMES[robot]} {stage} 사진 {saved}장 저장, {removed}장 삭제했습니다.")
+    if unmatched:
+        messages.warning(request, f"저장하지 못한 파일: {', '.join(unmatched[:10])} "
+                                  "(그림 파일인지, 이름이 로봇 번호로 시작하는지 확인해주세요)")
+
+
 @staff_member_required
 def curriculum(request):
-    """교구·단계별 로봇 이름 등록 (관리자)"""
+    """교구·단계별 로봇 이름·사진 등록 (관리자)"""
     stages = services.stage_map()
     robot = request.POST.get('robot') or request.GET.get('robot') or 'connect'
     if robot not in stages:
@@ -253,9 +290,13 @@ def curriculum(request):
 
     if request.method == 'POST':
         stage = request.POST.get('stage', '').strip()[:30]
-        if stage:
+        if stage and request.POST.get('action') == 'photos':
+            _save_photos(request, robot, stage)
+        elif stage:
             names = [line.strip()[:80] for line in request.POST.get('names', '').splitlines() if line.strip()][:200]
+            old_names = [name for _, name in services.model_map().get((robot, stage), [])]
             with transaction.atomic():
+                services.rename_images(robot, stage, old_names, names)
                 KitModel.objects.filter(robot=robot, stage=stage).delete()
                 KitModel.objects.bulk_create(
                     KitModel(robot=robot, stage=stage, number=i, name=name) for i, name in enumerate(names, 1))
@@ -263,8 +304,13 @@ def curriculum(request):
         return redirect(f"{reverse('kitprogress:curriculum')}?robot={robot}")
 
     models = services.model_map()
-    blocks = [{'stage': s, 'names': '\n'.join(n for _, n in models.get((robot, s), [])),
-               'count': len(models.get((robot, s), []))} for s in stages[robot]]
+    images = services.image_map()
+    blocks = []
+    for stage in stages[robot]:
+        robots = [{'number': n, 'name': name, 'image': images.get((robot, stage, name))}
+                  for n, name in models.get((robot, stage), [])]
+        blocks.append({'stage': stage, 'names': '\n'.join(r['name'] for r in robots), 'robots': robots,
+                       'count': len(robots), 'photos': sum(1 for r in robots if r['image'])})
     return render(request, 'kitprogress/curriculum.html', {
         'robot': robot, 'robot_name': KIT_NAMES[robot], 'kit_choices': KIT_CHOICES, 'blocks': blocks,
     })

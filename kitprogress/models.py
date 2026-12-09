@@ -9,7 +9,7 @@ ROBOT_KEYS = ('cubo', 'olloai', 'connect', 'xrobo', 'technic', 'jrobo')
 KIT_CHOICES = [(key, dict(LevelUpGuide.ROBOTS)[key]) for key in ROBOT_KEYS]
 KIT_NAMES = dict(KIT_CHOICES)
 
-UPGRADE_CHOICES = [(0, '없음'), (1, '조금'), (2, '많이'), (3, '창작')]
+UPGRADE_CHOICES = [(0, '없음')] + [(i, f'별 {i}개') for i in range(1, 6)]
 ACCURACY_CHOICES = [(i, f'{i}점') for i in range(1, 6)]
 
 
@@ -26,6 +26,20 @@ class KitModel(models.Model):
 
     def __str__(self):
         return f"{self.get_robot_display()} {self.stage} {self.number}. {self.name}"
+
+
+class KitImage(models.Model):
+    """로봇 사진. 로봇 목록을 다시 저장해도 남도록 번호가 아니라 이름에 연결한다."""
+    robot = models.CharField("교구", max_length=20, choices=KIT_CHOICES)
+    stage = models.CharField("단계", max_length=30)
+    name = models.CharField("로봇 이름", max_length=80)
+    image = models.ImageField("사진", upload_to='kitprogress/')
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['robot', 'stage', 'name'], name='kitimage_unique_name')]
+
+    def __str__(self):
+        return f"{self.get_robot_display()} {self.stage} {self.name}"
 
 
 class StudentTrack(models.Model):
