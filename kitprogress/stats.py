@@ -2,13 +2,14 @@
 
 - 수업 횟수: 그달에 같은 학교·같은 부에서 수업시작을 누른 날짜 수
   (수업시작 기능이 생기기 전 기록은 완성 체크가 있던 날짜로 센다)
+- 결석으로 체크한 날은 그 학생의 수업 횟수에서 뺀다
 - 제작속도: 완성 로봇 수 ÷ 수업 횟수 (그달에 처음 시작한 학생은 시작한 날부터)
 - 집중력: 정확도 60% + 속도 40% (속도는 수업 1회당 1개면 80점, 1.25개 이상이면 100점)
 """
 from collections import defaultdict
 from datetime import date
 
-from .models import ClassSession, RobotBuild
+from .models import Absence, ClassSession, RobotBuild
 
 MIN_BUILDS = 2  # 속도·정확도·집중력 순위에 들어가려면 필요한 완성 수
 
@@ -43,6 +44,11 @@ def monthly_stats(institution_ids, first, after):
         by_student[_who(b)].append(b)
     for c in ClassSession.objects.filter(institution_id__in=institution_ids, date__gte=first, date__lt=after):
         class_days[(c.institution_id, c.division)].add(c.date)
+    absent = defaultdict(set)
+    for student_id, day in Absence.objects.filter(
+            session__institution_id__in=institution_ids, session__date__gte=first, session__date__lt=after
+    ).values_list('student_id', 'session__date'):
+        absent[student_id].add(day)
     started_before = set()
     for b in RobotBuild.objects.filter(institution_id__in=institution_ids, built_on__lt=first, past=False):
         started_before.add(_who(b))
@@ -56,6 +62,7 @@ def monthly_stats(institution_ids, first, after):
         if who not in started_before:
             start = min(b.built_on for b in items)
             days = {d for d in days if d >= start}
+        days -= absent.get(latest.student_id, set()) - {b.built_on for b in items}
         count = len(items)
         rate = count / max(len(days), 1)
         accuracy = sum(b.accuracy for b in items) / count

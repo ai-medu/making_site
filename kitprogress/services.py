@@ -11,7 +11,7 @@ from PIL import Image, ImageOps
 from materials.models import Material
 from robot_LvUP.models import LevelUpGuide, RobotLevelUp
 
-from .models import KIT_CHOICES, KIT_NAMES, ClassSession, KitImage, KitModel, RobotBuild
+from .models import KIT_CHOICES, KIT_NAMES, Absence, ClassSession, KitImage, KitModel, RobotBuild
 
 # 엑스로보는 XB·SD가 4단계, XW가 5단계에 이어지는 과정
 _STAGE_ORDER = {'xrobo': ['1단계', '2단계', '3단계', '4단계', 'XB단계', 'SD단계', '5단계', 'XW단계', '6단계']}
@@ -49,6 +49,10 @@ _TRANSITIONS = {
 }
 # 단계 순서대로 가지 않는 경우: 올로AI 1단계는 1.5단계를 거치지 않고 2단계로
 _NEXT_STAGE = {('olloai', '1단계'): '2단계'}
+# 수업시작 때 고르는 수업 시간(분)
+CLASS_MINUTES = (50, 80, 90, 100)
+# 로봇 1개의 기본 조립시간은 100분. 이 시간을 넘으면 도움 필요, 150분을 넘으면 집중 지도
+WARN_MINUTES, CHECK_MINUTES = 100, 150
 # 남은 로봇이 이 수 이하일 때 단계업할 수 있다
 LEVELUP_REMAINING = 2
 
@@ -160,6 +164,50 @@ def register_levelup(student, robot, stage, month, user, note):
             student_no=number(student.number), student_name=student.name, price=material.school_price or 0, note=note)
         _sync_levelup_release(institution, month, user)
     return True, f'{student.name} 학생 {material.name}을(를) {month} 단계업관리에 등록했습니다.'
+
+
+def class_log(institution):
+    """{부: [(수업일, 인정 분, 오늘 수업이면 수업 시간 아니면 0), ...]}
+    오늘 수업은 수업시작 후 지난 시간만, 지난 수업은 수업 시간 전체를 센다."""
+    now, today = timezone.now(), timezone.localdate()
+    out = {}
+    for s in ClassSession.objects.filter(institution=institution):
+        if s.date == today:
+            elapsed = max(0, int((now - s.created_at).total_seconds() // 60))
+            out.setdefault(s.division, []).append((s.date, min(elapsed, s.minutes), s.minutes))
+        else:
+            out.setdefault(s.division, []).append((s.date, s.minutes, 0))
+    return out
+
+
+def absent_dates(**filters):
+    """{학생id: {결석한 수업일}}"""
+    out = {}
+    for student_id, date in Absence.objects.filter(**filters).values_list('student_id', 'session__date'):
+        out.setdefault(student_id, set()).add(date)
+    return out
+
+
+def build_timer(sessions, track, builds, absent=()):
+    """지금 만드는 로봇에 쓴 수업 시간. 마지막 완성 다음 수업부터 센다."""
+    since = track.robot_since if track else None
+    last = max((b.built_on for b in builds if not b.past), default=None)
+    base = live = cap = 0
+    if since or last:
+        for date, minutes, today_minutes in sessions:
+            if date in absent or (since and date < since) or (last and date <= last):
+                continue
+            if today_minutes:
+                live, cap = minutes, today_minutes
+            else:
+                base += minutes
+    total = base + live
+    css, label = ('btn-success', '')
+    if total > CHECK_MINUTES:
+        css, label = 'btn-danger', '(집중 지도)'
+    elif total > WARN_MINUTES:
+        css, label = 'btn-orange', '(도움 필요)'
+    return {'base': base, 'live': live, 'cap': cap, 'total': total, 'css': css, 'label': label}
 
 
 def levelup_stages(institution, students):

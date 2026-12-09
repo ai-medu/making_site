@@ -6,8 +6,8 @@
   .kp-next { font-size: 1rem; font-weight: 700; min-width: 0; }
   .kp-card .progress { height: 6px; }
   .kp-thumb { width: 56px; height: 56px; flex: none; object-fit: contain; border: 1px solid #e9ecef; border-radius: 8px; background: #fff; }
-  .kp-photo { width: 76px; height: 76px; flex: none; object-fit: contain; border: 1px solid #e9ecef; border-radius: 8px; background: #fff; }
-  span.kp-photo { display: flex; align-items: center; justify-content: center; font-size: 1.8rem; color: #ced4da; }
+  .btn-orange { background: #fd7e14; border-color: #fd7e14; color: #fff; }
+  .btn-orange:hover, .btn-orange:focus-visible { background: #e8590c; border-color: #e8590c; color: #fff; }
   .kp-stars { display: flex; flex-direction: row-reverse; justify-content: flex-end; }
   .kp-stars label { cursor: pointer; font-size: 2.2rem; line-height: 1; padding: .25rem .3rem; color: #d7dbdf; }
   .kp-stars input:checked ~ label { color: #ffb400; }
@@ -44,7 +44,15 @@
                 <a href="{% url 'kitprogress:student_history' st.id %}" class="fw-bold text-decoration-none">{{ st.name }}</a>
                 <span class="text-muted small">{{ st.grade }}-{{ st.class_name }} {{ st.number }}번</span>
               </div>
-              <span class="badge bg-light text-dark border">이번 달 {{ st.month_count }}개</span>
+              <div class="d-flex flex-wrap justify-content-end align-items-center gap-1">
+                <span class="badge bg-light text-dark border">이번 달 {{ st.month_count }}개</span>
+                {% for date, away in st.attendance %}
+                  <form method="post" action="{% url 'kitprogress:toggle_absent' st.id %}" class="m-0">
+                    {% csrf_token %}<input type="hidden" name="date" value="{{ date|date:'Y-m-d' }}">
+                    <button class="btn btn-sm py-0 {% if away %}btn-secondary{% else %}btn-outline-secondary{% endif %}" aria-pressed="{{ away|yesno:'true,false' }}">{% if date != today %}{{ date|date:"n/j" }} {% endif %}결석{% if away %} ✓{% endif %}</button>
+                  </form>
+                {% endfor %}
+              </div>
             </div>
 
             {% if st.state %}
@@ -74,14 +82,18 @@
               {% endif %}
 
               <div class="d-flex flex-wrap align-items-start gap-2 mt-2">
-                {% if st.state.next %}
-                  <button type="button" class="btn btn-success btn-sm flex-grow-1" data-bs-toggle="modal"
+                {% if st.state.next and st.absent %}
+                  <button type="button" class="btn btn-secondary btn-sm flex-grow-1" disabled>결석</button>
+                {% elif st.state.next %}
+                  <button type="button" class="btn {{ st.timer.css }} btn-sm flex-grow-1 kp-done" data-bs-toggle="modal"
+                          data-base="{{ st.timer.base }}" data-live="{{ st.timer.live }}" data-cap="{{ st.timer.cap }}"
+                          data-minutes="{{ st.class_minutes|default_if_none:'' }}"
                           data-bs-target="{% if st.class_dates %}#doneModal{% else %}#needClassModal{% endif %}"
                           data-dates="{{ st.class_dates }}" data-division="{{ g.name }}" data-student="{{ st.id }}"
                           data-url="{% url 'kitprogress:complete' st.id %}" data-name="{{ st.name }}"
                           data-robot="{{ st.state.robot }}" data-stage="{{ st.state.stage }}"
                           data-number="{{ st.state.next.0 }}" data-title="{{ st.state.next.1 }}" data-image="{{ st.robot_image|default:'' }}">
-                    <i class="bi bi-check-lg"></i> 완성
+                    <i class="bi bi-check-lg"></i> 완성 <span class="kp-alert">{{ st.timer.label }}</span>
                   </button>
                 {% elif st.state.pending %}
                   <form method="post" action="{% url 'kitprogress:set_track' st.id %}" class="flex-grow-1">
@@ -98,25 +110,17 @@
                     <button class="btn btn-primary btn-sm w-100">{{ st.state.next_stage }} 시작</button>
                   </form>
                 {% endif %}
-                <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#trackModal"
-                        data-url="{% url 'kitprogress:set_track' st.id %}" data-name="{{ st.name }}"
-                        data-robot="{{ st.state.robot }}" data-stage="{{ st.state.stage }}" data-mode="change">
-                  <i class="bi bi-arrow-left-right"></i> 교구 변경
-                </button>
                 <button type="button" class="btn btn-sm {% if st.state.can_levelup and not st.state.pending %}btn-warning{% else %}btn-outline-secondary{% endif %}"
                         data-bs-toggle="modal" data-bs-target="{% if st.state.can_levelup %}#levelModal{% else %}#noLevelModal{% endif %}"
-                        data-url="{% url 'kitprogress:levelup' st.id %}" data-name="{{ st.name }}"
+                        data-url="{% url 'kitprogress:levelup' st.id %}" data-track-url="{% url 'kitprogress:set_track' st.id %}" data-name="{{ st.name }}"
                         data-robot="{{ st.state.robot }}" data-stage="{{ st.state.stage }}"
                         data-recommend="{{ st.state.recommend }}" data-remaining="{{ st.state.remaining|default_if_none:'' }}">
                   <i class="bi bi-arrow-up-circle"></i> 단계업
                 </button>
               </div>
-              <button type="button" class="btn btn-outline-success btn-sm w-100 mt-2" data-bs-toggle="modal" data-bs-target="#pastModal"
-                      data-url="{% url 'kitprogress:past_check' st.id %}" data-name="{{ st.name }}"
-                      data-robot="{{ st.state.robot }}" data-stage="{{ st.state.stage }}" data-count="{{ st.state.choices|length }}"
-                      data-finished="{{ st.state.finished }}" data-locked="{{ st.state.locked }}">
-                <i class="bi bi-check2-square"></i> 이전에 만든 로봇 체크
-              </button>
+              {% if st.state.next %}
+                <div class="small text-muted mt-1 kp-time" {% if not st.timer.total %}hidden{% endif %}>이 로봇 <span>{{ st.timer.total }}</span>분째</div>
+              {% endif %}
               {% if st.state.levelup %}
                 <button type="button" class="btn btn-link btn-sm p-0 mt-1 small" data-bs-toggle="modal" data-bs-target="#trackModal"
                         data-url="{% url 'kitprogress:set_track' st.id %}" data-name="{{ st.name }}"
@@ -174,6 +178,15 @@
           <input type="radio" class="btn-check" name="upgrade" id="up0" value="0" checked>
           <label class="btn btn-outline-secondary btn-sm" for="up0">없음</label>
         </div>
+        <fieldset class="border border-warning rounded p-2 mb-3" id="delayBox" hidden disabled>
+          <div class="fw-semibold mb-1">늦어진 이유</div>
+          <div class="d-flex flex-wrap gap-2">
+            {% for key, label in delay_choices %}
+              <input type="radio" class="btn-check" name="delay_reason" id="delay_{{ key }}" value="{{ key }}" required>
+              <label class="btn btn-outline-secondary btn-sm" for="delay_{{ key }}">{{ label }}</label>
+            {% endfor %}
+          </div>
+        </fieldset>
         <label class="fw-semibold mb-1" for="builtOn">수업일</label>
         <select class="form-select" id="builtOn" name="built_on"></select>
       </div>
@@ -202,6 +215,13 @@
               <label class="btn btn-outline-primary" for="cls{{ forloop.counter }}">{{ g.name }}</label>
             {% endfor %}
           </div>
+          <div class="fw-semibold mb-1">수업 시간</div>
+          <div class="d-flex flex-wrap gap-2 mb-3">
+            {% for m in minute_choices %}
+              <input type="radio" class="btn-check" name="minutes" id="min{{ m }}" value="{{ m }}" required {% if m == default_minutes %}checked{% endif %}>
+              <label class="btn btn-outline-secondary btn-sm" for="min{{ m }}">{{ m }}분</label>
+            {% endfor %}
+          </div>
           <label class="fw-semibold mb-1" for="classDate">수업일</label>
           <input type="date" class="form-control" id="classDate" name="date" value="{{ today|date:'Y-m-d' }}" max="{{ today|date:'Y-m-d' }}">
           <div class="form-text mb-3">지난 수업을 입력하려면 날짜를 바꿔 시작하세요.</div>
@@ -211,7 +231,7 @@
         <ul class="list-group">
           {% for c in month_classes %}
             <li class="list-group-item d-flex justify-content-between align-items-center py-1">
-              <span>{{ c.date|date:"n/j (D)" }} · {{ c.division }}</span>
+              <span>{{ c.date|date:"n/j (D)" }} · {{ c.division }} · {{ c.minutes }}분</span>
               <form method="post" action="{% url 'kitprogress:cancel_class' c.id %}" onsubmit="return confirm('이 수업 기록을 취소할까요?')">
                 {% csrf_token %}<button class="btn btn-sm btn-link text-danger">취소</button>
               </form>
@@ -237,32 +257,17 @@
       <div class="modal-body">
         <b data-role="division"></b> 수업을 시작해야 진도를 체크할 수 있습니다.<br>
         <span class="small text-muted">지난 수업을 입력하려면 위의 <b>수업시작</b> 버튼에서 날짜를 바꿔주세요.</span>
+        <div class="fw-semibold mt-3 mb-1">수업 시간</div>
+        <div class="d-flex flex-wrap gap-2">
+          {% for m in minute_choices %}
+            <input type="radio" class="btn-check" name="minutes" id="need{{ m }}" value="{{ m }}" required>
+            <label class="btn btn-outline-secondary btn-sm" for="need{{ m }}">{{ m }}분</label>
+          {% endfor %}
+        </div>
       </div>
       <div class="modal-footer">
         <button type="button" class="btn btn-light" data-bs-dismiss="modal">닫기</button>
         <button type="submit" class="btn btn-primary"><i class="bi bi-play-fill me-1"></i>오늘 수업시작</button>
-      </div>
-    </form>
-  </div>
-</div>
-
-<div class="modal fade" id="pastModal" tabindex="-1" aria-hidden="true">
-  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
-    <form method="post" class="modal-content">
-      {% csrf_token %}
-      <input type="hidden" name="robot"><input type="hidden" name="stage">
-      <div class="modal-header">
-        <h5 class="modal-title" data-role="title"></h5>
-        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="닫기"></button>
-      </div>
-      <div class="modal-body">
-        <div class="small text-muted mb-2">이미 만든 로봇에 체크하세요. 점수 없이 완료만 표시하며, 월간 순위에는 넣지 않습니다.</div>
-        <button type="button" class="btn btn-light btn-sm mb-2" data-role="all">전체 선택 / 해제</button>
-        <div class="list-group" data-role="list"></div>
-      </div>
-      <div class="modal-footer">
-        <button type="button" class="btn btn-light" data-bs-dismiss="modal">취소</button>
-        <button type="submit" class="btn btn-success px-4">저장</button>
       </div>
     </form>
   </div>
@@ -294,8 +299,9 @@
         <div class="alert alert-light border mb-0" data-role="summary"></div>
       </div>
       <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary me-auto kp-change" data-bs-toggle="modal" data-bs-target="#trackModal" data-mode="change"><i class="bi bi-arrow-left-right"></i> 교구 변경</button>
         <button type="button" class="btn btn-light" data-bs-dismiss="modal">취소</button>
-        <button type="submit" class="btn btn-warning px-4">단계업 등록</button>
+        <button type="submit" class="btn btn-warning">단계업 등록</button>
       </div>
     </form>
   </div>
@@ -313,7 +319,10 @@
         <div class="small text-muted">단계업은 지금 단계의 로봇이 2개 이하 남았을 때 할 수 있습니다.<br>
           그 전에 바꿔야 하면 <b>교구 변경</b>을 눌러주세요.</div>
       </div>
-      <div class="modal-footer"><button type="button" class="btn btn-primary" data-bs-dismiss="modal">확인</button></div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary kp-change" data-bs-toggle="modal" data-bs-target="#trackModal" data-mode="change"><i class="bi bi-arrow-left-right"></i> 교구 변경</button>
+        <button type="button" class="btn btn-primary" data-bs-dismiss="modal">확인</button>
+      </div>
     </div>
   </div>
 </div>
@@ -355,45 +364,12 @@
 
 {{ stage_data|json_script:"stageData" }}
 {{ model_data|json_script:"modelData" }}
-{{ image_data|json_script:"imageData" }}
 {{ material_data|json_script:"materialData" }}
 {{ kit_names|json_script:"kitNames" }}
 <script>
 document.addEventListener('DOMContentLoaded', function () {
   const stages = JSON.parse(document.getElementById('stageData').textContent);
   const models = JSON.parse(document.getElementById('modelData').textContent);
-  const images = JSON.parse(document.getElementById('imageData').textContent);
-  const past = document.getElementById('pastModal');
-  past.addEventListener('show.bs.modal', function (e) {
-    const d = e.relatedTarget.dataset;
-    const form = this.querySelector('form');
-    form.action = d.url;
-    form.elements.robot.value = d.robot;
-    form.elements.stage.value = d.stage;
-    this.querySelector('[data-role=title]').textContent = d.name + ' · ' + d.stage + ' 이전 완성';
-    const key = d.robot + '|' + d.stage;
-    const list = models[key] || Array.from({length: Number(d.count)}, (_, i) => [i + 1, (i + 1) + '번 로봇']);
-    const finished = d.finished.split(','), locked = d.locked.split(',');
-    this.querySelector('[data-role=list]').replaceChildren(...list.map(([n, name]) => {
-      const row = document.createElement('label');
-      row.className = 'list-group-item d-flex align-items-center gap-2';
-      const box = Object.assign(document.createElement('input'), {type: 'checkbox', className: 'form-check-input m-0 flex-shrink-0', name: 'number', value: n});
-      box.checked = finished.includes(String(n));
-      box.disabled = locked.includes(String(n));
-      row.append(box);
-      const url = images[key + '|' + name];
-      row.append(url ? Object.assign(document.createElement('img'), {src: url, className: 'kp-photo', alt: name, loading: 'lazy'})
-        : Object.assign(document.createElement('span'), {className: 'kp-photo bi bi-robot'}));
-      row.append(n + '. ' + name + (box.disabled ? ' (점수 기록 있음)' : ''));
-      return row;
-    }));
-  });
-  past.querySelector('[data-role=all]').addEventListener('click', () => {
-    const boxes = [...past.querySelectorAll('input[name=number]:not(:disabled)')];
-    const check = boxes.some(b => !b.checked);
-    boxes.forEach(b => b.checked = check);
-  });
-
   const robot = document.getElementById('trackRobot');
   const stage = document.getElementById('trackStage');
   const start = document.getElementById('trackStart');
@@ -433,6 +409,9 @@ document.addEventListener('DOMContentLoaded', function () {
   robot.addEventListener('change', () => { fillStage(); showRegister(); });
   stage.addEventListener('change', () => { fillStart(); showRegister(); });
 
+  function setChange(modal, d) {
+    Object.assign(modal.querySelector('.kp-change').dataset, {url: d.trackUrl, name: d.name, robot: d.robot, stage: d.stage});
+  }
   const level = document.getElementById('levelModal');
   const levelForm = level.querySelector('form');
   const levelRobot = document.getElementById('levelRobot');
@@ -463,6 +442,7 @@ document.addEventListener('DOMContentLoaded', function () {
   levelMonth.addEventListener('change', showSummary);
   level.addEventListener('show.bs.modal', function (e) {
     const d = e.relatedTarget.dataset;
+    setChange(this, d);
     levelName = d.name;
     levelForm.action = d.url;
     levelForm.elements.from_robot.value = d.robot;
@@ -488,6 +468,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
   document.getElementById('noLevelModal').addEventListener('show.bs.modal', function (e) {
     const d = e.relatedTarget.dataset;
+    setChange(this, d);
     this.querySelector('[data-role=reason]').textContent = d.name + ' 학생 · ' + kitNames[d.robot] + ' ' + d.stage +
       (!d.recommend ? '는 다음 단계가 없습니다.' : ' 남은 로봇 ' + d.remaining + '개');
   });
@@ -513,6 +494,9 @@ document.addEventListener('DOMContentLoaded', function () {
     const dates = d.dates.split(',');
     form.elements.built_on.replaceChildren(...dates.map(v => new Option(Number(v.slice(5, 7)) + '월 ' + Number(v.slice(8)) + '일', v)));
     ['robot', 'stage', 'number'].forEach(k => form.elements[k].value = d[k]);
+    const late = !e.relatedTarget.classList.contains('btn-success');
+    const delay = document.getElementById('delayBox');
+    delay.hidden = delay.disabled = !late;
     this.querySelector('[data-role=title]').textContent = d.name + ' · ' + d.title;
     const image = this.querySelector('[data-role=image]');
     image.hidden = !d.image;
@@ -524,7 +508,25 @@ document.addEventListener('DOMContentLoaded', function () {
     form.elements.division.value = d.division;
     form.elements.student.value = d.student;
     this.querySelector('[data-role=division]').textContent = d.division;
+    form.querySelectorAll('input[name=minutes]').forEach(r => r.checked = r.value === d.minutes);
   });
+  const loaded = Date.now();
+  setInterval(() => {
+    const passed = Math.floor((Date.now() - loaded) / 60000);
+    document.querySelectorAll('.kp-done').forEach(button => {
+      const d = button.dataset;
+      if (!Number(d.cap)) return;
+      const total = Number(d.base) + Math.min(Number(d.live) + passed, Number(d.cap));
+      const level = total > 150 ? ['btn-danger', '(집중 지도)'] : total > 100 ? ['btn-orange', '(도움 필요)'] : ['btn-success', ''];
+      button.classList.remove('btn-success', 'btn-orange', 'btn-danger');
+      button.classList.add(level[0]);
+      button.querySelector('.kp-alert').textContent = level[1];
+      const time = button.closest('.kp-card').querySelector('.kp-time');
+      time.hidden = !total;
+      time.querySelector('span').textContent = total;
+    });
+  }, 30000);
+
   document.querySelector('#doneModal form').addEventListener('submit', function () {
     this.querySelector('[type=submit]').disabled = true;
   });

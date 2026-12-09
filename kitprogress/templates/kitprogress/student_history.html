@@ -1,4 +1,16 @@
 {% extends "base.html" %}
+{% block extra_css %}
+<style>
+  .kp-robots th, .kp-robots td { padding-left: .4rem !important; padding-right: .4rem !important; }
+  .kp-robots th { white-space: nowrap; }
+  .kp-robots td:nth-child(3) { width: 100%; }
+  .kp-photo { width: 56px; height: 56px; object-fit: contain; border: 1px solid #e9ecef; border-radius: 8px; background: #fff; }
+  span.kp-photo { display: inline-flex; align-items: center; justify-content: center; font-size: 1.6rem; color: #ced4da; }
+  .kp-robots .form-check-input { width: 1.5rem; height: 1.5rem; }
+  .badge.btn-orange { background: #fd7e14; color: #fff; }
+  .badge.btn-danger { background: #dc3545; }
+</style>
+{% endblock %}
 {% block content %}
 <div class="container mt-4" style="word-break: keep-all;">
   <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
@@ -9,7 +21,48 @@
 
   {% if state %}
     <p class="mb-3"><span class="badge {% if not state.color %}bg-success{% endif %}"{% if state.color %} style="background-color: {{ state.color }}; color: {{ state.color_text }}"{% endif %}>{{ state.robot_name }} {{ state.stage }}</span>
-      {% if state.next %}다음 로봇: <b>{{ state.next.1 }}</b>{% else %}단계 완료{% endif %}</p>
+      {% if state.next %}다음 로봇: <b>{{ state.next.1 }}</b>{% else %}단계 완료{% endif %}
+      {% if timer.total %}<span class="small text-muted ms-1">{{ timer.total }}분째</span>{% endif %}
+      {% if timer.label %}<span class="badge {{ timer.css }}">{{ timer.label }}</span>{% endif %}</p>
+
+    <form method="post" action="{% url 'kitprogress:past_check' student.id %}" class="mb-4">
+      {% csrf_token %}
+      <input type="hidden" name="robot" value="{{ state.robot }}"><input type="hidden" name="stage" value="{{ state.stage }}">
+      <table class="table table-sm align-middle kp-robots">
+        <thead class="table-light"><tr><th class="text-center">완료</th><th>사진</th><th>로봇 · 상태</th></tr></thead>
+        <tbody>
+          {% for r in robots %}
+            <tr {% if r.current %}class="table-warning"{% endif %}>
+              <td class="text-center">
+                <input type="checkbox" class="form-check-input" name="number" value="{{ r.number }}" id="r{{ r.number }}" autocomplete="off"
+                       {% if r.checked %}checked{% endif %} {% if r.build and not r.build.past %}disabled{% endif %}>
+              </td>
+              <td><label for="r{{ r.number }}">{% if r.image %}<img src="{{ r.image }}" alt="{{ r.name }}" class="kp-photo" loading="lazy">{% else %}<span class="kp-photo bi bi-robot"></span>{% endif %}</label></td>
+              <td><label for="r{{ r.number }}">{{ r.number }}. {{ r.name }}</label>
+                <div class="small">
+                {% if r.build and not r.build.past %}<span class="text-success fw-semibold">{{ r.build.built_on|date:"n/j" }} 완성</span>
+                {% elif r.checked %}<span class="text-muted">이전 완성</span>
+                {% elif r.current %}<span class="fw-semibold">만드는 중</span>
+                {% endif %}
+                </div>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        <button type="submit" class="btn btn-success px-4">저장</button>
+        <button type="button" class="btn btn-light btn-sm" id="checkAll">전체 선택 / 해제</button>
+        <span class="small text-muted">여기에서 체크하면 점수 없이 완료만 표시합니다. 수업 중에 완성한 로봇은 진도 화면의 <b>완성</b> 버튼을 눌러주세요.</span>
+      </div>
+    </form>
+    <script>
+      document.getElementById('checkAll').addEventListener('click', () => {
+        const boxes = [...document.querySelectorAll('.kp-robots input:not(:disabled)')];
+        const check = boxes.some(b => !b.checked);
+        boxes.forEach(b => b.checked = check);
+      });
+    </script>
   {% endif %}
 
   {% if months %}
@@ -26,6 +79,10 @@
     </div>
   {% endif %}
 
+  {% if absences %}
+    <p class="small text-muted">결석: {% for a in absences %}{{ a.session.date|date:"n/j" }}{% if not forloop.last %}, {% endif %}{% endfor %}</p>
+  {% endif %}
+
   <h6 class="mt-4">완성한 로봇 {{ builds|length }}개</h6>
   <div class="table-responsive">
     <table class="table table-sm align-middle">
@@ -35,7 +92,8 @@
           <tr>
             <td class="text-nowrap">{% if b.past %}<span class="badge bg-secondary">이전 완성</span>{% else %}{{ b.built_on|date:"Y.m.d" }}{% endif %}</td>
             <td>{{ b.get_robot_display }} {{ b.stage }}</td>
-            <td>{{ b.number }}. {{ b.name }}</td>
+            <td>{{ b.number }}. {{ b.name }}
+              {% if b.minutes %}<div class="small text-muted">조립 {{ b.minutes }}분{% if b.delay_reason %} · <span class="text-danger">{{ b.get_delay_reason_display }}</span>{% endif %}</div>{% endif %}</td>
             {% if b.past %}<td class="text-muted">-</td><td class="text-muted">-</td>{% else %}
             <td class="text-nowrap text-warning" aria-label="{{ b.accuracy }}점">{% for i in "12345" %}<i class="bi {% if forloop.counter <= b.accuracy %}bi-star-fill{% else %}bi-star{% endif %}"></i>{% endfor %}</td>
             <td class="text-nowrap text-warning" aria-label="별 {{ b.upgrade }}개">{% for i in "12345" %}<i class="bi {% if forloop.counter <= b.upgrade %}bi-star-fill{% else %}bi-star{% endif %}"></i>{% endfor %}</td>
