@@ -6,6 +6,8 @@
   .kp-next { font-size: 1rem; font-weight: 700; min-width: 0; }
   .kp-card .progress { height: 6px; }
   .kp-thumb { width: 56px; height: 56px; flex: none; object-fit: contain; border: 1px solid #e9ecef; border-radius: 8px; background: #fff; }
+  .kp-photo { width: 76px; height: 76px; flex: none; object-fit: contain; border: 1px solid #e9ecef; border-radius: 8px; background: #fff; }
+  span.kp-photo { display: flex; align-items: center; justify-content: center; font-size: 1.8rem; color: #ced4da; }
   .kp-stars { display: flex; flex-direction: row-reverse; justify-content: flex-end; }
   .kp-stars label { cursor: pointer; font-size: 2.2rem; line-height: 1; padding: .25rem .3rem; color: #d7dbdf; }
   .kp-stars input:checked ~ label { color: #ffb400; }
@@ -71,7 +73,7 @@
                 {% if st.state.hint %}<div class="small text-warning-emphasis">{{ st.state.hint }}</div>{% endif %}
               {% endif %}
 
-              <div class="d-flex flex-wrap gap-2 mt-2">
+              <div class="d-flex flex-wrap align-items-start gap-2 mt-2">
                 {% if st.state.next %}
                   <button type="button" class="btn btn-success btn-sm flex-grow-1" data-bs-toggle="modal"
                           data-bs-target="{% if st.class_dates %}#doneModal{% else %}#needClassModal{% endif %}"
@@ -81,6 +83,13 @@
                           data-number="{{ st.state.next.0 }}" data-title="{{ st.state.next.1 }}" data-image="{{ st.robot_image|default:'' }}">
                     <i class="bi bi-check-lg"></i> 완성
                   </button>
+                {% elif st.state.pending %}
+                  <form method="post" action="{% url 'kitprogress:set_track' st.id %}" class="flex-grow-1">
+                    {% csrf_token %}
+                    <input type="hidden" name="robot" value="{{ st.state.levelup.0 }}">
+                    <input type="hidden" name="stage" value="{{ st.state.levelup.1 }}">
+                    <button class="btn btn-primary btn-sm w-100">{{ st.state.levelup_name }} 시작</button>
+                  </form>
                 {% elif st.state.next_stage %}
                   <form method="post" action="{% url 'kitprogress:set_track' st.id %}" class="flex-grow-1">
                     {% csrf_token %}
@@ -91,8 +100,15 @@
                 {% endif %}
                 <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#trackModal"
                         data-url="{% url 'kitprogress:set_track' st.id %}" data-name="{{ st.name }}"
-                        data-robot="{{ st.state.robot }}" data-stage="{{ st.state.stage }}">
+                        data-robot="{{ st.state.robot }}" data-stage="{{ st.state.stage }}" data-mode="change">
                   <i class="bi bi-arrow-left-right"></i> 교구 변경
+                </button>
+                <button type="button" class="btn btn-sm {% if st.state.can_levelup and not st.state.pending %}btn-warning{% else %}btn-outline-secondary{% endif %}"
+                        data-bs-toggle="modal" data-bs-target="{% if st.state.can_levelup %}#levelModal{% else %}#noLevelModal{% endif %}"
+                        data-url="{% url 'kitprogress:levelup' st.id %}" data-name="{{ st.name }}"
+                        data-robot="{{ st.state.robot }}" data-stage="{{ st.state.stage }}"
+                        data-recommend="{{ st.state.recommend }}" data-remaining="{{ st.state.remaining|default_if_none:'' }}">
+                  <i class="bi bi-arrow-up-circle"></i> 단계업
                 </button>
               </div>
               <button type="button" class="btn btn-outline-success btn-sm w-100 mt-2" data-bs-toggle="modal" data-bs-target="#pastModal"
@@ -105,7 +121,7 @@
                 <button type="button" class="btn btn-link btn-sm p-0 mt-1 small" data-bs-toggle="modal" data-bs-target="#trackModal"
                         data-url="{% url 'kitprogress:set_track' st.id %}" data-name="{{ st.name }}"
                         data-robot="{{ st.state.levelup.0 }}" data-stage="{{ st.state.levelup.1 }}">
-                  단계업 기록: {{ st.state.levelup_name }}
+                  {% if st.state.pending %}단계업 등록됨{% else %}단계업 기록{% endif %}: {{ st.state.levelup_name }}
                 </button>
               {% endif %}
               {% if st.last_build %}
@@ -252,6 +268,56 @@
   </div>
 </div>
 
+<div class="modal fade" id="levelModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+    <form method="post" class="modal-content">
+      {% csrf_token %}
+      <input type="hidden" name="from_robot"><input type="hidden" name="from_stage">
+      <div class="modal-header">
+        <h5 class="modal-title" data-role="title"></h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="닫기"></button>
+      </div>
+      <div class="modal-body">
+        <div class="small text-muted mb-3" data-role="now"></div>
+        <div class="fw-semibold mb-1">추천 교구</div>
+        <div class="d-flex flex-wrap gap-2 mb-3" data-role="recommend"></div>
+        <div class="row g-2 mb-3">
+          <div class="col-7"><label class="form-label small mb-1" for="levelRobot">교구</label>
+            <select class="form-select" id="levelRobot" name="robot">
+              {% for key, label in kit_choices %}<option value="{{ key }}">{{ label }}</option>{% endfor %}
+            </select></div>
+          <div class="col-5"><label class="form-label small mb-1" for="levelStage">단계</label>
+            <select class="form-select" id="levelStage" name="stage"></select></div>
+        </div>
+        <label class="fw-semibold mb-1" for="levelMonth">등록 월</label>
+        <input type="month" class="form-control mb-3" id="levelMonth" name="month" value="{{ today|date:'Y-m' }}" required>
+        <div class="alert alert-light border mb-0" data-role="summary"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-light" data-bs-dismiss="modal">취소</button>
+        <button type="submit" class="btn btn-warning px-4">단계업 등록</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="modal fade" id="noLevelModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title"><i class="bi bi-exclamation-circle text-warning me-2"></i>아직 단계업할 수 없습니다</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="닫기"></button>
+      </div>
+      <div class="modal-body">
+        <div class="mb-2" data-role="reason"></div>
+        <div class="small text-muted">단계업 가능: 큐보 4단계, 올로AI 5·8단계, 커넥트 4단계, 엑스로보 6단계, 테크닉 7단계에서 로봇이 2개 이하 남았을 때<br>
+          그 전에 바꿔야 하면 <b>교구 변경</b>을 눌러주세요.</div>
+      </div>
+      <div class="modal-footer"><button type="button" class="btn btn-primary" data-bs-dismiss="modal">확인</button></div>
+    </div>
+  </div>
+</div>
+
 <div class="modal fade" id="trackModal" tabindex="-1" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered">
     <form method="post" class="modal-content">
@@ -270,6 +336,14 @@
         <label class="form-label" for="trackStart">시작할 로봇</label>
         <select class="form-select" id="trackStart" name="start_number"></select>
         <div class="form-text">이미 만든 로봇이 있으면 지금 만들 로봇을 고르세요. 앞 번호는 완료로 보고, 순위에는 넣지 않습니다.</div>
+        <div class="border rounded p-2 mt-3">
+          <div class="form-check">
+            <input class="form-check-input" type="checkbox" name="register" id="trackRegister">
+            <label class="form-check-label fw-semibold" for="trackRegister">단계업관리에 단계업 등록</label>
+          </div>
+          <input type="month" class="form-control form-control-sm mt-2" name="month" id="trackMonth" value="{{ today|date:'Y-m' }}" aria-label="등록 월">
+          <div class="small mt-1" id="trackNote"></div>
+        </div>
       </div>
       <div class="modal-footer">
         <button type="button" class="btn btn-light" data-bs-dismiss="modal">취소</button>
@@ -282,6 +356,8 @@
 {{ stage_data|json_script:"stageData" }}
 {{ model_data|json_script:"modelData" }}
 {{ image_data|json_script:"imageData" }}
+{{ material_data|json_script:"materialData" }}
+{{ kit_names|json_script:"kitNames" }}
 <script>
 document.addEventListener('DOMContentLoaded', function () {
   const stages = JSON.parse(document.getElementById('stageData').textContent);
@@ -305,9 +381,9 @@ document.addEventListener('DOMContentLoaded', function () {
       box.checked = finished.includes(String(n));
       box.disabled = locked.includes(String(n));
       row.append(box);
-      if (images[key + '|' + name]) {
-        row.append(Object.assign(document.createElement('img'), {src: images[key + '|' + name], className: 'kp-thumb', alt: '', loading: 'lazy'}));
-      }
+      const url = images[key + '|' + name];
+      row.append(url ? Object.assign(document.createElement('img'), {src: url, className: 'kp-photo', alt: name, loading: 'lazy'})
+        : Object.assign(document.createElement('span'), {className: 'kp-photo bi bi-robot'}));
       row.append(n + '. ' + name + (box.disabled ? ' (점수 기록 있음)' : ''));
       return row;
     }));
@@ -332,15 +408,101 @@ document.addEventListener('DOMContentLoaded', function () {
     if (selected) stage.value = selected;
     fillStart();
   }
-  robot.addEventListener('change', () => fillStage());
-  stage.addEventListener('change', fillStart);
+  const materials = JSON.parse(document.getElementById('materialData').textContent);
+  const kitNames = JSON.parse(document.getElementById('kitNames').textContent);
+  const register = document.getElementById('trackRegister');
+  const month = document.getElementById('trackMonth');
+  const note = document.getElementById('trackNote');
+  let current = '', wanted = false;
+
+  function materialText(key) {
+    const m = materials[key];
+    return m ? m[0] + ' · ' + m[1].toLocaleString() + '원' : '';
+  }
+  function showRegister() {
+    const key = robot.value + '|' + stage.value;
+    const reason = key === current ? '지금과 같은 단계라 등록하지 않습니다.'
+      : !materials[key] ? '교구 목록에 없는 교구라 등록할 수 없습니다.' : '';
+    register.disabled = !!reason;
+    register.checked = !reason && wanted;
+    month.disabled = !register.checked;
+    note.className = 'small mt-1 ' + (register.checked ? 'text-danger' : 'text-muted');
+    note.textContent = reason || (register.checked ? materialText(key) + ' 단계업 등록 (교구출고에도 반영)' : '등록하지 않고 진도만 바꿉니다.');
+  }
+  register.addEventListener('change', () => { wanted = register.checked; showRegister(); });
+  robot.addEventListener('change', () => { fillStage(); showRegister(); });
+  stage.addEventListener('change', () => { fillStart(); showRegister(); });
+
+  const level = document.getElementById('levelModal');
+  const levelForm = level.querySelector('form');
+  const levelRobot = document.getElementById('levelRobot');
+  const levelStage = document.getElementById('levelStage');
+  const levelMonth = document.getElementById('levelMonth');
+  let levelName = '';
+
+  function fillLevelStage(selected) {
+    levelStage.replaceChildren(...(stages[levelRobot.value] || []).map(s => new Option(s, s)));
+    if (selected) levelStage.value = selected;
+    showSummary();
+  }
+  function showSummary() {
+    const key = levelRobot.value + '|' + levelStage.value;
+    const [y, m] = levelMonth.value.split('-');
+    const same = key === levelForm.elements.from_robot.value + '|' + levelForm.elements.from_stage.value;
+    const ok = !!materials[key] && !same && !!m;
+    const box = level.querySelector('[data-role=summary]');
+    box.textContent = same ? '지금과 다른 교구·단계를 골라주세요.'
+      : !materials[key] ? '교구 목록에 없는 교구라 등록할 수 없습니다.'
+      : !m ? '등록 월을 골라주세요.'
+      : levelName + ' 학생 · ' + y + '년 ' + Number(m) + '월 · ' + materialText(key) + ' (교구출고에도 반영됩니다)';
+    levelForm.querySelector('[type=submit]').disabled = !ok;
+    level.querySelectorAll('input[name=pick]').forEach(r => r.checked = r.value === key);
+  }
+  levelRobot.addEventListener('change', () => fillLevelStage());
+  levelStage.addEventListener('change', showSummary);
+  levelMonth.addEventListener('change', showSummary);
+  level.addEventListener('show.bs.modal', function (e) {
+    const d = e.relatedTarget.dataset;
+    levelName = d.name;
+    levelForm.action = d.url;
+    levelForm.elements.from_robot.value = d.robot;
+    levelForm.elements.from_stage.value = d.stage;
+    this.querySelector('[data-role=title]').textContent = d.name + ' · 단계업';
+    this.querySelector('[data-role=now]').textContent = '지금: ' + kitNames[d.robot] + ' ' + d.stage +
+      (d.remaining === '' ? '' : ' · 남은 로봇 ' + d.remaining + '개');
+    const list = d.recommend.split(';');
+    this.querySelector('[data-role=recommend]').replaceChildren(...list.flatMap((key, i) => {
+      const [r, s] = key.split('|');
+      const input = Object.assign(document.createElement('input'), {type: 'radio', className: 'btn-check', name: 'pick', id: 'pick' + i, value: key});
+      input.addEventListener('change', () => { levelRobot.value = r; fillLevelStage(s); });
+      const label = Object.assign(document.createElement('label'), {className: 'btn btn-outline-primary btn-sm', htmlFor: 'pick' + i, textContent: kitNames[r] + ' ' + s});
+      return [input, label];
+    }));
+    const [r, s] = list[0].split('|');
+    levelRobot.value = r;
+    fillLevelStage(s);
+  });
+  levelForm.addEventListener('submit', function () {
+    this.querySelector('[type=submit]').disabled = true;
+  });
+
+  document.getElementById('noLevelModal').addEventListener('show.bs.modal', function (e) {
+    const d = e.relatedTarget.dataset;
+    this.querySelector('[data-role=reason]').textContent = d.name + ' 학생 · ' + kitNames[d.robot] + ' ' + d.stage +
+      (!d.recommend ? '는 교구 전환 단계가 아닙니다.' : ' 남은 로봇 ' + d.remaining + '개');
+  });
 
   document.getElementById('trackModal').addEventListener('show.bs.modal', function (e) {
     const d = e.relatedTarget.dataset;
     this.querySelector('form').action = d.url;
-    this.querySelector('[data-role=title]').textContent = d.name + ' · 교구 정하기';
+    this.querySelector('[data-role=title]').textContent = d.name + (d.mode === 'change' ? ' · 교구 변경' : ' · 교구 정하기');
     robot.value = d.robot || robot.options[0].value;
     fillStage(d.stage);
+    // 교구 변경은 단계업 등록이 기본. 처음 정하기·기존 기록 적용은 직접 체크할 때만
+    wanted = d.mode === 'change';
+    current = wanted ? d.robot + '|' + d.stage : '';
+    month.value = month.defaultValue;
+    showRegister();
   });
 
   document.getElementById('doneModal').addEventListener('show.bs.modal', function (e) {

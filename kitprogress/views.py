@@ -90,6 +90,9 @@ def board(request, institution_id):
         'institution': institution,
         'groups': groups,
         'month_classes': month_classes,
+        'material_data': {f'{robot}|{stage}': [m.name, m.school_price or 0]
+                          for (robot, stage), m in services.kit_materials().items()},
+        'kit_names': KIT_NAMES,
         'today': today,
         'kit_choices': KIT_CHOICES,
         'stage_data': stages,
@@ -214,14 +217,58 @@ def set_track(request, student_id):
     robot = request.POST.get('robot', '')
     stage = request.POST.get('stage', '')
     start = request.POST.get('start_number', '1')
-    if stage not in services.stage_map().get(robot, []):
+    stages = services.stage_map()
+    if stage not in stages.get(robot, []):
         messages.error(request, "교구와 단계를 선택해주세요.")
         return _back(student)
+    month = request.POST.get('month', '')
+    register = request.POST.get('register') == 'on'
+    if register and not _MONTH.fullmatch(month):
+        messages.error(request, "단계업 등록 월을 선택해주세요.")
+        return _back(student)
+    state = _state_of(student, stages, services.model_map())
+    changed = not state or (state['robot'], state['stage']) != (robot, stage)
     StudentTrack.objects.update_or_create(student=student, defaults={
         'robot': robot, 'stage': stage, 'current_number': None,
         'start_number': min(max(int(start), 1), 200) if start.isdecimal() else 1,
     })
     messages.success(request, f"{student.name} 학생을 {KIT_NAMES[robot]} {stage}(으)로 정했습니다.")
+    if register and changed:
+        _register(request, student, robot, stage, month, '진도관리 교구변경')
+    return _back(student)
+
+
+_MONTH = re.compile(r'20\d\d-(0[1-9]|1[0-2])')
+
+
+def _register(request, student, robot, stage, month, note):
+    done, text = services.register_levelup(student, robot, stage, month, request.user, note)
+    (messages.success if done else messages.warning)(request, text)
+
+
+@require_POST
+@login_required
+def levelup(request, student_id):
+    """단계업: 다음 교구를 단계업관리에 등록 (지금 단계는 그대로 이어서 만든다)"""
+    student = _student_for(request, student_id)
+    if not student:
+        return HttpResponseForbidden("접근 권한이 없습니다.")
+    stages = services.stage_map()
+    state = _state_of(student, stages, services.model_map())
+    robot, stage = request.POST.get('robot', ''), request.POST.get('stage', '')
+    month = request.POST.get('month', '')
+    if not state or (request.POST.get('from_robot'), request.POST.get('from_stage')) != (state['robot'], state['stage']):
+        messages.warning(request, f"{student.name} 학생의 진도가 이미 바뀌었습니다. 다시 확인해주세요.")
+    elif not state['can_levelup']:
+        messages.warning(request, f"{student.name} 학생은 아직 단계업할 수 없습니다.")
+    elif stage not in stages.get(robot, []) or (robot, stage) == (state['robot'], state['stage']) or not _MONTH.fullmatch(month):
+        messages.error(request, "다음 교구와 등록 월을 선택해주세요.")
+    else:
+        # 단계업 기록만으로 지금 단계가 바뀌지 않도록 현재 단계를 저장해 둔다
+        numbers = student.robot_builds.filter(robot=state['robot'], stage=state['stage']).values_list('number', flat=True)
+        StudentTrack.objects.get_or_create(student=student, defaults={
+            'robot': state['robot'], 'stage': state['stage'], 'start_number': min(numbers, default=1)})
+        _register(request, student, robot, stage, month, '진도관리 단계업')
     return _back(student)
 
 

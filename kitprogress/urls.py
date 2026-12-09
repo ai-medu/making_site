@@ -14,6 +14,7 @@ urlpatterns = [
     path('student/<int:student_id>/track/', views.set_track, name='set_track'),
     path('student/<int:student_id>/robot/', views.pick_robot, name='pick_robot'),
     path('student/<int:student_id>/past/', views.past_check, name='past_check'),
+    path('student/<int:student_id>/levelup/', views.levelup, name='levelup'),
     path('build/<int:build_id>/delete/', views.delete_build, name='delete_build'),
     path('ranking/', views.ranking, name='ranking'),
     path('curriculum/', views.curriculum, name='curriculum'),

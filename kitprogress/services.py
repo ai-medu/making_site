@@ -3,11 +3,13 @@ import uuid
 from io import BytesIO
 
 from django.core.files.base import ContentFile
+from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 from PIL import Image, ImageOps
 
-from robot_LvUP.models import LevelUpGuide
+from materials.models import Material
+from robot_LvUP.models import LevelUpGuide, RobotLevelUp
 
 from .models import KIT_CHOICES, KIT_NAMES, ClassSession, KitImage, KitModel, RobotBuild
 
@@ -36,13 +38,17 @@ def _text_on(color):
     r, g, b = (int(color[i:i + 2], 16) for i in (1, 3, 5))
     return '#212529' if (r * 299 + g * 587 + b * 114) / 1000 > 165 else '#fff'
 
-# 로봇 로드맵의 진행 순서 (수업자료 > 로봇 > 로드맵)
-_CONVERT_HINTS = {
-    ('cubo', '4단계'): '올로AI 또는 커넥트로 전환할 수 있습니다',
-    ('olloai', '5단계'): '엑스로보로 전환할 수 있습니다',
-    ('connect', '4단계'): '엑스로보로 전환할 수 있습니다',
-    ('xrobo', '6단계'): '테크닉 또는 큐보 메타로 전환할 수 있습니다',
+# 교구 전환 단계와 다음 추천 교구 (로봇 로드맵 기준)
+_TRANSITIONS = {
+    ('cubo', '4단계'): [('connect', '1단계'), ('olloai', '1단계')],
+    ('olloai', '5단계'): [('olloai', '6단계'), ('connect', '1단계'), ('xrobo', '1단계'), ('technic', '1단계')],
+    ('olloai', '8단계'): [('xrobo', '1단계'), ('technic', '1단계')],
+    ('connect', '4단계'): [('olloai', '1단계'), ('xrobo', '1단계'), ('technic', '1단계')],
+    ('xrobo', '6단계'): [('technic', '1단계')],
+    ('technic', '7단계'): [('xrobo', '1단계')],
 }
+# 남은 로봇이 이 수 이하일 때 단계업할 수 있다
+LEVELUP_REMAINING = 2
 
 
 def stage_map():
@@ -116,6 +122,44 @@ def open_classes(institution):
     return out
 
 
+def kit_materials():
+    """{(교구, 단계): 교구출고에 쓰는 교구}"""
+    from students.views import _guide_key
+    out = {}
+    for m in Material.objects.filter(vendor__vendor_type__name__icontains='로봇').select_related('vendor').order_by('id'):
+        key = _guide_key(m.name)
+        if key:
+            out.setdefault(key, m)
+    return out
+
+
+def register_levelup(student, robot, stage, month, user, note):
+    """학생 > 단계업관리에 등록하고 교구출고에 반영. (성공 여부, 안내 문구)"""
+    from robot_LvUP.views import _sync_levelup_release
+    label = f'{KIT_NAMES.get(robot, robot)} {stage}'
+    material = kit_materials().get((robot, stage))
+    if not material:
+        return False, f'{label}은(는) 교구 목록에 없어 단계업관리에 등록하지 못했습니다.'
+    institution = student.division.institution
+
+    def number(value):
+        return int(value) if str(value).isdecimal() else None
+
+    with transaction.atomic():
+        old = RobotLevelUp.objects.filter(
+            Q(student=student) | Q(student__isnull=True, student_name=student.name,
+                                   grade=number(student.grade), class_no=number(student.class_name)),
+            institution=institution, material=material).first()
+        if old:
+            return False, f'{student.name} 학생의 {material.name}은(는) {old.year_month} 단계업관리에 이미 등록되어 있습니다.'
+        RobotLevelUp.objects.create(
+            institution=institution, year_month=month, material=material, student=student,
+            section=student.division.division, grade=number(student.grade), class_no=number(student.class_name),
+            student_no=number(student.number), student_name=student.name, price=material.school_price or 0, note=note)
+        _sync_levelup_release(institution, month, user)
+    return True, f'{student.name} 학생 {material.name}을(를) {month} 단계업관리에 등록했습니다.'
+
+
 def levelup_stages(institution, students):
     """단계업관리 기록의 학생별 최근 로봇 교구: {학생id: (교구, 단계)}"""
     from students.views import _current_guides
@@ -180,7 +224,17 @@ def student_state(track, builds, levelup, models, stages):
     next_stage = ''
     if stage in order and order.index(stage) + 1 < len(order):
         next_stage = order[order.index(stage) + 1]
+    recommend = _TRANSITIONS.get((robot, stage), [])
+    remaining = total - passed if total else None
+    # 단계업관리에 등록해 두고 아직 시작하지 않은 다음 교구
+    pending = bool(levelup and levelup != (robot, stage)
+                   and not any((b.robot, b.stage) == levelup for b in builds)
+                   and not (levelup[0] == robot and stage in order and levelup[1] in order
+                            and order.index(levelup[1]) < order.index(stage)))
     return {
+        'recommend': ';'.join(f'{r}|{s}' for r, s in recommend), 'remaining': remaining,
+        'can_levelup': bool(recommend) and (remaining is None or remaining <= LEVELUP_REMAINING),
+        'pending': pending,
         'robot': robot, 'stage': stage, 'robot_name': KIT_NAMES.get(robot, robot),
         'color': _STAGE_COLORS.get(robot, {}).get(stage, ''),
         'color_text': _text_on(_STAGE_COLORS.get(robot, {}).get(stage, '')),
@@ -189,7 +243,7 @@ def student_state(track, builds, levelup, models, stages):
         'locked': ','.join(str(n) for n in sorted(locked)),
         'percent': round(passed / total * 100) if total else 0,
         'next_stage': next_stage,
-        'hint': _CONVERT_HINTS.get((robot, stage), ''),
+        'hint': (', '.join(f'{KIT_NAMES[r]} {s}' for r, s in recommend) + '(으)로 전환할 수 있습니다') if recommend else '',
         'levelup': levelup if levelup and levelup != (robot, stage) else None,
         'levelup_name': f'{KIT_NAMES.get(levelup[0])} {levelup[1]}' if levelup and levelup != (robot, stage) else '',
     }
