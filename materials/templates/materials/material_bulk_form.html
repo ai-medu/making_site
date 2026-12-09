@@ -1,0 +1,91 @@
+{% load widget_tweaks %}
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>교구재 등록</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body { background-color: #f8f9fa; }
+        .card { border: none; border-radius: 12px; box-shadow: 0 2px 6px rgba(0,0,0,0.1); }
+    </style>
+</head>
+<body>
+
+<div class="container my-5">
+    <h3 class="mb-4 text-center">교구재 등록</h3>
+
+    <form method="post" id="materialForm">
+        {% csrf_token %}
+        {{ formset.management_form }}
+        {% if formset.non_form_errors %}<div class="alert alert-danger">{{ formset.non_form_errors }}</div>{% endif %}
+
+        <div id="rows">
+            {% for form in formset %}
+                {% include "materials/material_row.html" %}
+            {% endfor %}
+        </div>
+
+        <button type="button" class="btn btn-outline-primary w-100 mb-3" id="addRow">+ 교구재 추가</button>
+        <div class="d-grid gap-2">
+            <button type="submit" class="btn btn-primary" id="saveButton">교구재 등록</button>
+            <a href="{% url 'material_list' %}" class="btn btn-secondary">목록으로 가기</a>
+        </div>
+    </form>
+</div>
+
+<template id="emptyRow">
+    {% with form=formset.empty_form %}{% include "materials/material_row.html" %}{% endwith %}
+</template>
+
+<script>
+(function () {
+    const rows = document.getElementById('rows');
+    const total = document.getElementById('id_form-TOTAL_FORMS');
+    const save = document.getElementById('saveButton');
+    const field = (row, name) => row.querySelector('[name$="-' + name + '"]');
+
+    // 번호·입력칸 이름을 순서대로 다시 매긴다
+    function renumber() {
+        const list = rows.querySelectorAll('.material-row');
+        list.forEach((row, i) => {
+            row.querySelector('.row-number').textContent = i + 1;
+            row.querySelector('.remove-row').hidden = list.length === 1;
+            row.querySelectorAll('[name], [id], label[for]').forEach(el => {
+                for (const attr of ['name', 'id', 'for']) {
+                    const value = el.getAttribute(attr);
+                    if (value) el.setAttribute(attr, value.replace(/form-(\d+|__prefix__)-/, 'form-' + i + '-'));
+                }
+            });
+        });
+        total.value = list.length;
+        save.textContent = list.length > 1 ? '교구재 ' + list.length + '개 등록' : '교구재 등록';
+    }
+
+    document.getElementById('addRow').addEventListener('click', () => {
+        const last = rows.querySelector('.material-row:last-child');
+        rows.append(document.getElementById('emptyRow').content.cloneNode(true));
+        const row = rows.querySelector('.material-row:last-child');
+        // 바로 앞 교구재의 거래처·종류·가격·재고를 이어받는다 (이름만 새로 입력)
+        ['vendor', 'vendor_type', 'consumer_price', 'school_price', 'institute_price', 'supply_price', 'stock']
+            .forEach(name => field(row, name).value = field(last, name).value);
+        const order = Number(field(last, 'vendor_order').value);
+        if (order > 0) field(row, 'vendor_order').value = order + 1;
+        renumber();
+        field(row, 'name').focus();
+    });
+
+    rows.addEventListener('click', e => {
+        if (!e.target.classList.contains('remove-row')) return;
+        e.target.closest('.material-row').remove();
+        renumber();
+    });
+
+    document.getElementById('materialForm').addEventListener('submit', () => save.disabled = true);
+    renumber();
+})();
+</script>
+{% include "materials/price_format.html" %}
+</body>
+</html>

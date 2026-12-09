@@ -47,6 +47,8 @@ _TRANSITIONS = {
     ('xrobo', '6단계'): [('technic', '1단계')],
     ('technic', '7단계'): [('xrobo', '1단계')],
 }
+# 단계 순서대로 가지 않는 경우: 올로AI 1단계는 1.5단계를 거치지 않고 2단계로
+_NEXT_STAGE = {('olloai', '1단계'): '2단계'}
 # 남은 로봇이 이 수 이하일 때 단계업할 수 있다
 LEVELUP_REMAINING = 2
 
@@ -224,7 +226,10 @@ def student_state(track, builds, levelup, models, stages):
     next_stage = ''
     if stage in order and order.index(stage) + 1 < len(order):
         next_stage = order[order.index(stage) + 1]
-    recommend = _TRANSITIONS.get((robot, stage), [])
+    next_stage = _NEXT_STAGE.get((robot, stage), next_stage)
+    transition = _TRANSITIONS.get((robot, stage), [])
+    # 전환 단계가 아니면 같은 교구의 다음 단계
+    recommend = transition or ([(robot, next_stage)] if next_stage else [])
     remaining = total - passed if total else None
     # 단계업관리에 등록해 두고 아직 시작하지 않은 다음 교구
     pending = bool(levelup and levelup != (robot, stage)
@@ -243,7 +248,7 @@ def student_state(track, builds, levelup, models, stages):
         'locked': ','.join(str(n) for n in sorted(locked)),
         'percent': round(passed / total * 100) if total else 0,
         'next_stage': next_stage,
-        'hint': (', '.join(f'{KIT_NAMES[r]} {s}' for r, s in recommend) + '(으)로 전환할 수 있습니다') if recommend else '',
+        'hint': (', '.join(f'{KIT_NAMES[r]} {s}' for r, s in transition) + '(으)로 전환할 수 있습니다') if transition else '',
         'levelup': levelup if levelup and levelup != (robot, stage) else None,
         'levelup_name': f'{KIT_NAMES.get(levelup[0])} {levelup[1]}' if levelup and levelup != (robot, stage) else '',
     }

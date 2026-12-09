@@ -1,4 +1,8 @@
 
+from django.contrib import messages
+from django.db import transaction
+from django.forms import modelformset_factory
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
 from .models import Material, Vendor, VendorType, Order, Receipt, MaterialOrder, MaterialOrderItem
@@ -1973,23 +1977,23 @@ def material_list(request):
 
 @login_required
 def material_create(request):
-    if request.method == 'POST':
-        form = MaterialForm(request.POST)
-        if form.is_valid():
-            form.save()
+    """교구재 등록: 기본 1개, 화면에서 추가해 여러 개를 한 번에"""
+    MaterialFormSet = modelformset_factory(
+        Material, form=MaterialForm, extra=0, min_num=1, validate_min=True, max_num=50, validate_max=True)
+    formset = MaterialFormSet(request.POST or None, queryset=Material.objects.none())
 
-            # ✅ next 파라미터 유지
-            next_url = request.GET.get("next")
-            if next_url:
-                return redirect(next_url)
-            return redirect('material_list')
-    else:
-        form = MaterialForm()
+    if request.method == 'POST' and formset.is_valid():
+        with transaction.atomic():
+            saved = formset.save()
+        messages.success(request, f"교구재 {len(saved)}개를 등록했습니다.")
 
-    return render(request, 'materials/material_form.html', {
-        'form': form,
-        'title': '교구재 등록'
-    })
+        # ✅ next 파라미터 유지
+        next_url = request.GET.get("next")
+        if next_url and url_has_allowed_host_and_scheme(next_url, {request.get_host()}, request.is_secure()):
+            return redirect(next_url)
+        return redirect('material_list')
+
+    return render(request, 'materials/material_bulk_form.html', {'formset': formset})
 
 from django.shortcuts import render, redirect, get_object_or_404
 from .forms import VendorForm

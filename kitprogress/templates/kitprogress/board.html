@@ -279,7 +279,7 @@
       </div>
       <div class="modal-body">
         <div class="small text-muted mb-3" data-role="now"></div>
-        <div class="fw-semibold mb-1">추천 교구</div>
+        <div class="fw-semibold mb-1">추천 교구·단계</div>
         <div class="d-flex flex-wrap gap-2 mb-3" data-role="recommend"></div>
         <div class="row g-2 mb-3">
           <div class="col-7"><label class="form-label small mb-1" for="levelRobot">교구</label>
@@ -310,7 +310,7 @@
       </div>
       <div class="modal-body">
         <div class="mb-2" data-role="reason"></div>
-        <div class="small text-muted">단계업 가능: 큐보 4단계, 올로AI 5·8단계, 커넥트 4단계, 엑스로보 6단계, 테크닉 7단계에서 로봇이 2개 이하 남았을 때<br>
+        <div class="small text-muted">단계업은 지금 단계의 로봇이 2개 이하 남았을 때 할 수 있습니다.<br>
           그 전에 바꿔야 하면 <b>교구 변경</b>을 눌러주세요.</div>
       </div>
       <div class="modal-footer"><button type="button" class="btn btn-primary" data-bs-dismiss="modal">확인</button></div>
@@ -489,7 +489,7 @@ document.addEventListener('DOMContentLoaded', function () {
   document.getElementById('noLevelModal').addEventListener('show.bs.modal', function (e) {
     const d = e.relatedTarget.dataset;
     this.querySelector('[data-role=reason]').textContent = d.name + ' 학생 · ' + kitNames[d.robot] + ' ' + d.stage +
-      (!d.recommend ? '는 교구 전환 단계가 아닙니다.' : ' 남은 로봇 ' + d.remaining + '개');
+      (!d.recommend ? '는 다음 단계가 없습니다.' : ' 남은 로봇 ' + d.remaining + '개');
   });
 
   document.getElementById('trackModal').addEventListener('show.bs.modal', function (e) {

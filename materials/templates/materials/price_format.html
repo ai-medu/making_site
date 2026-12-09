@@ -1,0 +1,27 @@
+<script>
+// 가격 칸(.price-input)에 천 단위 쉼표를 자동으로 표시
+(function () {
+    const comma = digits => digits.replace(/^0+(?=\d)/, '').replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+
+    function format(input) {
+        const caret = input.selectionStart;
+        const before = caret === null ? null : input.value.slice(0, caret).replace(/\D/g, '').length;
+        input.value = comma(input.value.replace(/\D/g, ''));
+        if (before === null || document.activeElement !== input) return;
+        let pos = 0;
+        for (let seen = 0; pos < input.value.length && seen < before; pos++) {
+            if (input.value[pos] !== ',') seen++;
+        }
+        input.setSelectionRange(pos, pos);
+    }
+
+    document.addEventListener('input', e => {
+        if (e.target.classList.contains('price-input')) format(e.target);
+    });
+    // 0은 눌러서 바로 새 금액을 쓸 수 있게 선택해 둔다
+    document.addEventListener('focusin', e => {
+        if (e.target.classList.contains('price-input') && e.target.value === '0') e.target.select();
+    });
+    document.querySelectorAll('.price-input').forEach(format);
+})();
+</script>

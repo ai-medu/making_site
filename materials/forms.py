@@ -72,7 +72,28 @@ class ReceiptForm(forms.ModelForm):
         model = Receipt
         fields = ['received_quantity']
         
+class CommaIntegerField(forms.IntegerField):
+    """천 단위 쉼표가 있는 금액 (예: 90,000)"""
+    widget = forms.TextInput(attrs={'class': 'price-input', 'inputmode': 'numeric', 'autocomplete': 'off'})
+
+    def __init__(self, label):
+        super().__init__(label=label, min_value=0, max_value=2147483647, initial=0)
+
+    def widget_attrs(self, widget):
+        return {}
+
+    def to_python(self, value):
+        if isinstance(value, str):
+            value = value.replace(',', '')
+        return super().to_python(value)
+
+
 class MaterialForm(forms.ModelForm):
+    consumer_price = CommaIntegerField("소비자가")
+    school_price = CommaIntegerField("학교납품가")
+    institute_price = CommaIntegerField("기관납품가")
+    supply_price = CommaIntegerField("공급가")
+
     class Meta:
         model = Material
         fields = '__all__'
