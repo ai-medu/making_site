@@ -471,6 +471,26 @@ def student_history(request, student_id):
 
 @require_POST
 @login_required
+def update_build(request, build_id):
+    """완성한 로봇의 정확도·업그레이드 점수 수정"""
+    build = get_object_or_404(RobotBuild.objects.select_related('institution'), id=build_id)
+    if not _can_manage(request.user, build.institution):
+        return HttpResponseForbidden("접근 권한이 없습니다.")
+    back = (redirect('kitprogress:student_history', student_id=build.student_id) if build.student_id
+            else redirect('kitprogress:board', institution_id=build.institution_id))
+    accuracy = request.POST.get('accuracy', '')
+    upgrade = request.POST.get('upgrade', '')
+    if build.past or accuracy not in ('1', '2', '3', '4', '5') or upgrade not in ('0', '1', '2', '3', '4', '5'):
+        messages.error(request, "점수를 수정하지 못했습니다. 정확도와 업그레이드를 확인해주세요.")
+        return back
+    build.accuracy, build.upgrade = int(accuracy), int(upgrade)
+    build.save(update_fields=['accuracy', 'upgrade'])
+    messages.success(request, f"'{build.name}' 점수를 수정했습니다. (정확도 {build.accuracy}점, 업그레이드 별 {build.upgrade}개)")
+    return back
+
+
+@require_POST
+@login_required
 def delete_build(request, build_id):
     """잘못 체크한 기록 취소"""
     build = get_object_or_404(RobotBuild.objects.select_related('institution'), id=build_id)
