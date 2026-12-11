@@ -16,7 +16,7 @@
 
   <div class="row g-2 mb-4">
     {% for board in boards %}
-      <div class="col-12 col-md-6 col-xl-3">
+      <div class="col-12 col-md-6 col-xl-4">
         <div class="card h-100 shadow-sm">
           <div class="card-header bg-{{ board.color }}-subtle fw-bold"><i class="bi {{ board.icon }} me-1"></i>{{ board.title }}</div>
           <ul class="list-group list-group-flush">
@@ -38,17 +38,17 @@
   <h6>전체 학생 <span class="text-muted small">{{ rows|length }}명</span></h6>
   <div class="table-responsive">
     <table class="table table-sm text-center align-middle text-nowrap">
-      <thead class="table-light"><tr>{% if not chosen %}<th>학교</th>{% endif %}<th>부</th><th>학생</th><th>완성</th><th>수업</th><th>제작속도</th><th>정확도</th><th>업그레이드</th><th>집중력</th></tr></thead>
+      <thead class="table-light"><tr>{% if not chosen %}<th>학교</th>{% endif %}<th>부</th><th>학생</th><th>완성</th><th>수업</th><th>제작속도</th><th>태도</th><th>부품관리</th><th>정확도</th><th>업그레이드</th><th>집중력</th></tr></thead>
       <tbody>
         {% for r in rows %}
           <tr>
             {% if not chosen %}<td>{{ r.institution.name }}</td>{% endif %}
             <td>{{ r.division }}</td>
             <td>{% if r.student_id %}<a href="{% url 'kitprogress:student_history' r.student_id %}">{{ r.name }}</a>{% else %}{{ r.name }}{% endif %}</td>
-            <td>{{ r.count }}</td><td>{{ r.class_days }}</td><td>{{ r.rate }}</td><td>{{ r.accuracy }}</td><td>{{ r.upgrade }}</td><td>{{ r.focus }}</td>
+            <td>{{ r.count }}</td><td>{{ r.class_days }}</td><td>{{ r.rate }}</td><td>{{ r.attitude|default:"-" }}</td><td>{{ r.parts_care|default:"-" }}</td><td>{{ r.accuracy }}</td><td>{{ r.upgrade }}</td><td>{{ r.focus }}</td>
           </tr>
         {% empty %}
-          <tr><td colspan="9" class="text-muted">이달 완성 기록이 없습니다.</td></tr>
+          <tr><td colspan="11" class="text-muted">이달 완성 기록이 없습니다.</td></tr>
         {% endfor %}
       </tbody>
     </table>
@@ -57,8 +57,9 @@
   <ul class="small text-muted mt-3">
     <li>수업 횟수: 그달에 같은 학교·같은 부에서 <b>수업시작</b>을 누른 날짜 수입니다. <b>결석</b>으로 체크한 날은 그 학생의 수업 횟수에서 뺍니다.</li>
     <li>제작속도: 완성 로봇 수 ÷ 수업 횟수. 업그레이드: 완성 체크 때 준 별 개수의 합.</li>
+    <li>태도·부품 관리: 완성 체크 때 준 별점의 평균입니다 (별점이 없는 이전 기록은 계산에서 뺍니다).</li>
     <li>집중력: 정확도 60% + 제작속도 40%로 자동 계산합니다 (수업당 1개면 속도 80점, 1.25개 이상이면 100점).</li>
-    <li>제작속도·정확도·집중력 순위는 그달 {{ min_builds }}개 이상 완성한 학생만 올라갑니다.</li>
+    <li>제작속도·정확도·태도·부품 관리·집중력 순위는 그달 {{ min_builds }}개 이상 완성한 학생만 올라갑니다.</li>
   </ul>
 </div>
 {% endblock %}

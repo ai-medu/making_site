@@ -1,9 +1,10 @@
-"""월간 제작속도·정확도·업그레이드·집중력 계산
+"""월간 제작속도·정확도·태도·부품 관리·업그레이드·집중력 계산
 
 - 수업 횟수: 그달에 같은 학교·같은 부에서 수업시작을 누른 날짜 수
   (수업시작 기능이 생기기 전 기록은 완성 체크가 있던 날짜로 센다)
 - 결석으로 체크한 날은 그 학생의 수업 횟수에서 뺀다
 - 제작속도: 완성 로봇 수 ÷ 수업 횟수 (그달에 처음 시작한 학생은 시작한 날부터)
+- 태도·부품 관리: 그달 완성 기록의 별점 평균 (별점이 없는 이전 기록은 뺀다)
 - 집중력: 정확도 60% + 속도 40% (속도는 수업 1회당 1개면 80점, 1.25개 이상이면 100점)
 """
 from collections import defaultdict
@@ -11,7 +12,12 @@ from datetime import date
 
 from .models import Absence, ClassSession, RobotBuild
 
-MIN_BUILDS = 2  # 속도·정확도·집중력 순위에 들어가려면 필요한 완성 수
+MIN_BUILDS = 2  # 속도·정확도·태도·부품 관리·집중력 순위에 들어가려면 필요한 완성 수
+
+
+def _avg(values):
+    values = [v for v in values if v]
+    return round(sum(values) / len(values), 1) if values else 0
 
 
 def month_range(value, today):
@@ -78,6 +84,8 @@ def monthly_stats(institution_ids, first, after):
             'class_days': len(days),
             'rate': round(rate, 2),
             'accuracy': round(accuracy, 1),
+            'attitude': _avg(b.attitude for b in items),
+            'parts_care': _avg(b.parts_care for b in items),
             'upgrade': sum(b.upgrade for b in items),
             'focus': round(accuracy / 5 * 60 + speed_score * 0.4),
         })
