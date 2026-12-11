@@ -230,8 +230,22 @@
         <div class="fw-semibold mb-1">정확도</div>
         <div class="kp-stars mb-3" role="radiogroup" aria-label="정확도">
           {% for i in "54321" %}
-            <input type="radio" class="btn-check" name="accuracy" id="acc{{ i }}" value="{{ i }}" required>
+            <input type="radio" class="btn-check" name="accuracy" id="acc{{ i }}" value="{{ i }}"{% if i == "5" %} checked{% endif %} required>
             <label for="acc{{ i }}" title="{{ i }}점"><i class="bi bi-star-fill" aria-hidden="true"></i><span class="visually-hidden">{{ i }}점</span></label>
+          {% endfor %}
+        </div>
+        <div class="fw-semibold mb-1">수업 태도</div>
+        <div class="kp-stars mb-3" role="radiogroup" aria-label="수업 태도">
+          {% for i in "54321" %}
+            <input type="radio" class="btn-check" name="attitude" id="att{{ i }}" value="{{ i }}"{% if i == "5" %} checked{% endif %}>
+            <label for="att{{ i }}" title="{{ i }}점"><i class="bi bi-star-fill" aria-hidden="true"></i><span class="visually-hidden">{{ i }}점</span></label>
+          {% endfor %}
+        </div>
+        <div class="fw-semibold mb-1">부품 관리</div>
+        <div class="kp-stars mb-3" role="radiogroup" aria-label="부품 관리">
+          {% for i in "54321" %}
+            <input type="radio" class="btn-check" name="parts_care" id="prt{{ i }}" value="{{ i }}"{% if i == "5" %} checked{% endif %}>
+            <label for="prt{{ i }}" title="{{ i }}점"><i class="bi bi-star-fill" aria-hidden="true"></i><span class="visually-hidden">{{ i }}점</span></label>
           {% endfor %}
         </div>
         <div class="fw-semibold mb-1">업그레이드</div>
@@ -254,6 +268,8 @@
             {% endfor %}
           </div>
         </fieldset>
+        <label class="fw-semibold mb-1" for="doneNote">한 줄 메모 <span class="fw-normal text-muted small">(선택)</span></label>
+        <input type="text" class="form-control mb-3" id="doneNote" name="note" maxlength="100" placeholder="칭찬이나 특이사항을 짧게 적어주세요">
         <label class="fw-semibold mb-1" for="builtOn">수업일</label>
         <select class="form-select" id="builtOn" name="built_on"></select>
       </div>

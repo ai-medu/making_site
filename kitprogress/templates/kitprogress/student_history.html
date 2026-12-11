@@ -90,16 +90,19 @@
   <h6 class="mt-4">완성한 로봇 {{ builds|length }}개</h6>
   <div class="table-responsive">
     <table class="table table-sm align-middle">
-      <thead class="table-light"><tr><th>완성일</th><th>교구·단계</th><th>로봇</th><th>정확도</th><th>업그레이드</th><th></th></tr></thead>
+      <thead class="table-light"><tr><th>완성일</th><th>교구·단계</th><th>로봇</th><th>정확도</th><th>태도</th><th>부품관리</th><th>업그레이드</th><th></th></tr></thead>
       <tbody>
         {% for b in builds %}
           <tr>
             <td class="text-nowrap">{% if b.past %}<span class="badge bg-secondary">이전 완성</span>{% else %}{{ b.built_on|date:"Y.m.d" }}{% endif %}</td>
             <td>{{ b.get_robot_display }} {{ b.stage }}</td>
             <td>{{ b.number }}. {{ b.name }}
-              {% if b.minutes %}<div class="small text-muted">조립 {{ b.minutes }}분{% if b.delay_reason %} · <span class="text-danger">{{ b.get_delay_reason_display }}</span>{% endif %}</div>{% endif %}</td>
-            {% if b.past %}<td class="text-muted">-</td><td class="text-muted">-</td>{% else %}
+              {% if b.minutes %}<div class="small text-muted">조립 {{ b.minutes }}분{% if b.delay_reason %} · <span class="text-danger">{{ b.get_delay_reason_display }}</span>{% endif %}</div>{% endif %}
+              {% if b.note %}<div class="small text-secondary"><i class="bi bi-chat-left-text"></i> {{ b.note }}</div>{% endif %}</td>
+            {% if b.past %}<td class="text-muted">-</td><td class="text-muted">-</td><td class="text-muted">-</td><td class="text-muted">-</td>{% else %}
             <td class="text-nowrap text-warning" aria-label="{{ b.accuracy }}점">{% for i in "12345" %}<i class="bi {% if forloop.counter <= b.accuracy %}bi-star-fill{% else %}bi-star{% endif %}"></i>{% endfor %}</td>
+            <td class="text-nowrap text-warning" aria-label="태도 {{ b.attitude|default_if_none:'-' }}점">{% if b.attitude %}{% for i in "12345" %}<i class="bi {% if forloop.counter <= b.attitude %}bi-star-fill{% else %}bi-star{% endif %}"></i>{% endfor %}{% else %}<span class="text-muted">-</span>{% endif %}</td>
+            <td class="text-nowrap text-warning" aria-label="부품 관리 {{ b.parts_care|default_if_none:'-' }}점">{% if b.parts_care %}{% for i in "12345" %}<i class="bi {% if forloop.counter <= b.parts_care %}bi-star-fill{% else %}bi-star{% endif %}"></i>{% endfor %}{% else %}<span class="text-muted">-</span>{% endif %}</td>
             <td class="text-nowrap text-warning" aria-label="별 {{ b.upgrade }}개">{% for i in "12345" %}<i class="bi {% if forloop.counter <= b.upgrade %}bi-star-fill{% else %}bi-star{% endif %}"></i>{% endfor %}</td>
             {% endif %}
             <td class="text-end text-nowrap">
@@ -107,7 +110,8 @@
                 {% if not b.past %}
                   <button type="button" class="btn btn-sm btn-outline-primary text-nowrap" data-bs-toggle="modal" data-bs-target="#scoreModal"
                           data-url="{% url 'kitprogress:update_build' b.id %}" data-title="{{ b.number }}. {{ b.name }}"
-                          data-accuracy="{{ b.accuracy|default_if_none:'' }}" data-upgrade="{{ b.upgrade }}">점수 수정</button>
+                          data-accuracy="{{ b.accuracy|default_if_none:'' }}" data-upgrade="{{ b.upgrade }}"
+                          data-attitude="{{ b.attitude|default_if_none:'' }}" data-parts="{{ b.parts_care|default_if_none:'' }}" data-note="{{ b.note }}">점수 수정</button>
                 {% endif %}
                 <form method="post" action="{% url 'kitprogress:delete_build' b.id %}" class="m-0" onsubmit="return confirm('이 완성 체크를 취소할까요?')">
                   {% csrf_token %}<button class="btn btn-sm btn-light text-danger text-nowrap">취소</button>
@@ -116,7 +120,7 @@
             </td>
           </tr>
         {% empty %}
-          <tr><td colspan="6" class="text-muted text-center">아직 완성 기록이 없습니다.</td></tr>
+          <tr><td colspan="8" class="text-muted text-center">아직 완성 기록이 없습니다.</td></tr>
         {% endfor %}
       </tbody>
     </table>
@@ -139,8 +143,22 @@
             <label for="eacc{{ i }}" title="{{ i }}점"><i class="bi bi-star-fill" aria-hidden="true"></i><span class="visually-hidden">{{ i }}점</span></label>
           {% endfor %}
         </div>
+        <div class="fw-semibold mb-1">수업 태도</div>
+        <div class="kp-stars mb-3" role="radiogroup" aria-label="수업 태도">
+          {% for i in "54321" %}
+            <input type="radio" class="btn-check" name="attitude" id="eatt{{ i }}" value="{{ i }}"{% if i == "5" %}{% endif %}>
+            <label for="eatt{{ i }}" title="{{ i }}점"><i class="bi bi-star-fill" aria-hidden="true"></i><span class="visually-hidden">{{ i }}점</span></label>
+          {% endfor %}
+        </div>
+        <div class="fw-semibold mb-1">부품 관리</div>
+        <div class="kp-stars mb-3" role="radiogroup" aria-label="부품 관리">
+          {% for i in "54321" %}
+            <input type="radio" class="btn-check" name="parts_care" id="eprt{{ i }}" value="{{ i }}"{% if i == "5" %}{% endif %}>
+            <label for="eprt{{ i }}" title="{{ i }}점"><i class="bi bi-star-fill" aria-hidden="true"></i><span class="visually-hidden">{{ i }}점</span></label>
+          {% endfor %}
+        </div>
         <div class="fw-semibold mb-1">업그레이드</div>
-        <div class="d-flex align-items-center gap-3">
+        <div class="d-flex align-items-center gap-3 mb-3">
           <div class="kp-stars" role="radiogroup" aria-label="업그레이드">
             {% for i in "54321" %}
               <input type="radio" class="btn-check" name="upgrade" id="eup{{ i }}" value="{{ i }}">
@@ -150,6 +168,8 @@
           <input type="radio" class="btn-check" name="upgrade" id="eup0" value="0">
           <label class="btn btn-outline-secondary btn-sm" for="eup0">없음</label>
         </div>
+        <label class="fw-semibold mb-1" for="editNote">한 줄 메모 <span class="fw-normal text-muted small">(선택)</span></label>
+        <input type="text" class="form-control" id="editNote" name="note" maxlength="100">
       </div>
       <div class="modal-footer">
         <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">닫기</button>
@@ -165,6 +185,9 @@
     this.querySelector('[data-role=title]').textContent = d.title;
     this.querySelectorAll('input[name=accuracy]').forEach(r => r.checked = r.value === d.accuracy);
     this.querySelectorAll('input[name=upgrade]').forEach(r => r.checked = r.value === d.upgrade);
+    this.querySelectorAll('input[name=attitude]').forEach(r => r.checked = r.value === (d.attitude || '5'));
+    this.querySelectorAll('input[name=parts_care]').forEach(r => r.checked = r.value === (d.parts || '5'));
+    this.querySelector('input[name=note]').value = d.note || '';
   });
 </script>
 {% endblock %}

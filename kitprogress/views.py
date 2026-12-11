@@ -247,6 +247,11 @@ def complete(request, student_id):
     if accuracy not in ('1', '2', '3', '4', '5') or upgrade not in ('0', '1', '2', '3', '4', '5'):
         messages.error(request, "정확도와 업그레이드를 선택해주세요.")
         return _back(student)
+    attitude, parts_care = _star_value(request.POST.get('attitude')), _star_value(request.POST.get('parts_care'))
+    if attitude is None or parts_care is None:
+        messages.error(request, "태도와 부품 관리 별점을 확인해주세요.")
+        return _back(student)
+    note = ' '.join(request.POST.get('note', '').split())[:100]
     built_on = _posted_date(request.POST.get('built_on', ''))
     # 수업시작을 누른 수업일에만 체크
     if built_on not in services.open_classes(student.division.institution).get(student.division.division, []):
@@ -274,6 +279,7 @@ def complete(request, student_id):
                 grade=student.grade, class_name=student.class_name, division=student.division.division,
                 robot=state['robot'], stage=state['stage'], number=number, name=name,
                 built_on=built_on, accuracy=int(accuracy), upgrade=int(upgrade), checked_by=request.user,
+                attitude=attitude, parts_care=parts_care, note=note,
                 minutes=minutes or None, delay_reason=reason,
             )
             if hasattr(student, 'kit_track'):
@@ -469,6 +475,12 @@ def student_history(request, student_id):
     })
 
 
+def _star_value(raw):
+    """태도·부품 관리 별점: 비어 있으면 기본값 5, 1~5가 아니면 None"""
+    raw = (raw or '5').strip()
+    return int(raw) if raw in ('1', '2', '3', '4', '5') else None
+
+
 @require_POST
 @login_required
 def update_build(request, build_id):
@@ -483,9 +495,15 @@ def update_build(request, build_id):
     if build.past or accuracy not in ('1', '2', '3', '4', '5') or upgrade not in ('0', '1', '2', '3', '4', '5'):
         messages.error(request, "점수를 수정하지 못했습니다. 정확도와 업그레이드를 확인해주세요.")
         return back
+    attitude, parts_care = _star_value(request.POST.get('attitude')), _star_value(request.POST.get('parts_care'))
+    if attitude is None or parts_care is None:
+        messages.error(request, "태도와 부품 관리 별점을 확인해주세요.")
+        return back
     build.accuracy, build.upgrade = int(accuracy), int(upgrade)
-    build.save(update_fields=['accuracy', 'upgrade'])
-    messages.success(request, f"'{build.name}' 점수를 수정했습니다. (정확도 {build.accuracy}점, 업그레이드 별 {build.upgrade}개)")
+    build.attitude, build.parts_care = attitude, parts_care
+    build.note = ' '.join(request.POST.get('note', '').split())[:100]
+    build.save(update_fields=['accuracy', 'upgrade', 'attitude', 'parts_care', 'note'])
+    messages.success(request, f"'{build.name}' 기록을 수정했습니다. (정확도 {build.accuracy}점, 업그레이드 별 {build.upgrade}개, 태도 {build.attitude}점, 부품 관리 {build.parts_care}점)")
     return back
 
 

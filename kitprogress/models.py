@@ -101,6 +101,9 @@ class RobotBuild(models.Model):
     built_on = models.DateField("완성일", default=timezone.localdate)
     accuracy = models.PositiveSmallIntegerField("정확도", choices=ACCURACY_CHOICES, null=True, blank=True)
     upgrade = models.PositiveSmallIntegerField("업그레이드", choices=UPGRADE_CHOICES, default=0)
+    attitude = models.PositiveSmallIntegerField("수업 태도", choices=ACCURACY_CHOICES, null=True, blank=True)
+    parts_care = models.PositiveSmallIntegerField("부품 관리", choices=ACCURACY_CHOICES, null=True, blank=True)
+    note = models.CharField("한 줄 메모", max_length=100, blank=True)
     minutes = models.PositiveSmallIntegerField("조립시간(분)", null=True, blank=True)
     delay_reason = models.CharField("늦어진 이유", max_length=10, choices=DELAY_CHOICES, blank=True)
     # 진도관리를 쓰기 전에 만든 로봇: 완료 표시만 하고 순위·수업 횟수에는 넣지 않는다
