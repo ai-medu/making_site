@@ -2,6 +2,7 @@
 {% block extra_css %}
 <style>
   .kp-card { border: 1px solid #e9ecef; border-radius: 12px; background: #fff; padding: .8rem .9rem; height: 100%; scroll-margin-top: 90px; word-break: keep-all; }
+  .kp-card.kp-today { border-color: #dc3545; }
   .kp-card:target { border-color: #198754; box-shadow: 0 0 0 3px rgba(25,135,84,.18); }
   .kp-next { font-size: 1rem; font-weight: 700; min-width: 0; }
   .kp-card .progress { height: 6px; }
@@ -52,6 +53,7 @@
         <select class="form-select" id="sortSelect" aria-label="학생 정렬" autocomplete="off">
           <option value="number">학년·반·번호순</option>
           <option value="name">이름순</option>
+          <option value="check">검사순</option>
           <option value="high">진도 높은순</option>
           <option value="low">진도 낮은순</option>
         </select>
@@ -60,6 +62,7 @@
       {% if request.user.is_staff %}
         <a href="{% url 'kitprogress:curriculum' %}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-list-ol me-1"></i>로봇 목록</a>
       {% endif %}
+      <button type="button" class="btn btn-danger btn-sm" data-bs-toggle="modal" data-bs-target="#todayModal"><i class="bi bi-check2-circle me-1"></i>오늘체크 {{ today_checks|length }}</button>
       <a href="{% url 'kitprogress:ranking' %}?institution={{ institution.id }}" class="btn btn-warning btn-sm"><i class="bi bi-trophy me-1"></i>월간 순위</a>
       <a href="{% url 'kitprogress:institution_list' %}" class="btn btn-outline-secondary btn-sm">학교 목록</a>
     </div>
@@ -77,12 +80,13 @@
     <div class="collapse show" id="division{{ forloop.counter }}">
     <div class="row g-2">
       {% for st in g.students %}
-        <div class="col-12 col-md-6 col-lg-4 col-xl-3 kp-col" data-number="{{ forloop.counter }}" data-name="{{ st.name }}" data-progress="{{ st.progress_rank }}" data-nokit="{{ st.state|yesno:'0,1' }}">
-          <div class="kp-card" id="s{{ st.id }}">
+        <div class="col-12 col-md-6 col-lg-4 col-xl-3 kp-col" data-number="{{ forloop.counter }}" data-name="{{ st.name }}" data-progress="{{ st.progress_rank }}" data-nokit="{{ st.state|yesno:'0,1' }}" data-check="{{ st.check_day }}">
+          <div class="kp-card{% if st.checked_today %} kp-today{% endif %}" id="s{{ st.id }}">
             <div class="d-flex flex-wrap justify-content-between align-items-center gap-1">
               <div class="text-nowrap">
                 <a href="{% url 'kitprogress:student_history' st.id %}" class="fw-bold text-decoration-none">{{ st.name }}</a>
                 <span class="text-muted small">{{ st.grade }}-{{ st.class_name }} {{ st.number }}번</span>
+                {% if st.checked_today %}<span class="badge bg-danger">today</span>{% endif %}
               </div>
               <div class="d-flex flex-wrap justify-content-end align-items-center gap-1 ms-auto">
                 <span class="badge bg-light text-dark border">이번 달 {{ st.month_count }}개</span>
@@ -236,6 +240,37 @@
         <button type="submit" class="btn btn-success px-4">완성 저장</button>
       </div>
     </form>
+  </div>
+</div>
+
+<div class="modal fade" id="todayModal" tabindex="-1" aria-labelledby="todayModalTitle" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="todayModalTitle"><i class="bi bi-check2-circle me-2 text-danger"></i>오늘 검사 맡은 학생 <span class="text-muted fs-6">{{ today|date:"n/j" }}</span></h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="닫기"></button>
+      </div>
+      <div class="modal-body">
+        {% regroup today_checks by division as today_groups %}
+        {% for group in today_groups %}
+          <div class="fw-bold mt-2 mb-1">{{ group.grouper|default:"부 없음" }} <span class="fw-normal text-muted small">{{ group.list|length }}개</span></div>
+          <ul class="list-group mb-2">
+            {% for b in group.list %}
+              <li class="list-group-item d-flex justify-content-between align-items-center gap-2">
+                <span>
+                  {% if b.student_id %}<a href="{% url 'kitprogress:student_history' b.student_id %}#s{{ b.student_id }}" class="fw-bold text-decoration-none" onclick="return gotoStudent(event, {{ b.student_id }})">{{ b.student_name }}</a>{% else %}<span class="fw-bold">{{ b.student_name }}</span>{% endif %}
+                  <span class="text-muted small">{{ b.grade }}-{{ b.class_name }}</span>
+                </span>
+                <span class="small text-end">{{ b.get_robot_display }} {{ b.stage }} · {{ b.number }}. {{ b.name }}{% if b.minutes %} <span class="text-muted">({{ b.minutes }}분)</span>{% endif %}</span>
+              </li>
+            {% endfor %}
+          </ul>
+        {% empty %}
+          <p class="text-center text-muted my-4">오늘 검사 맡은 학생이 아직 없습니다.</p>
+        {% endfor %}
+      </div>
+      <div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">닫기</button></div>
+    </div>
   </div>
 </div>
 
@@ -557,6 +592,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const compare = {
       number: (a, b) => a.dataset.number - b.dataset.number,
       name: (a, b) => a.dataset.name.localeCompare(b.dataset.name, 'ko') || a.dataset.number - b.dataset.number,
+      check: (a, b) => a.dataset.check - b.dataset.check || a.dataset.number - b.dataset.number,
       high: (a, b) => a.dataset.progress - b.dataset.progress || a.dataset.number - b.dataset.number,
       // 교구가 없는 학생은 낮은순에서도 맨 뒤
       low: (a, b) => a.dataset.nokit - b.dataset.nokit || b.dataset.progress - a.dataset.progress || a.dataset.number - b.dataset.number,
@@ -594,6 +630,18 @@ document.addEventListener('DOMContentLoaded', function () {
     panel.addEventListener('shown.bs.collapse', () => remember(false));
   });
   if (target) target.scrollIntoView();
+
+  // 오늘체크 목록에서 이름을 누르면 해당 학생 카드로 이동 (접힌 부는 펼침)
+  window.gotoStudent = function (event, id) {
+    const card = document.getElementById('s' + id);
+    if (!card) return true;
+    event.preventDefault();
+    bootstrap.Modal.getInstance(document.getElementById('todayModal')).hide();
+    const panel = card.closest('.collapse');
+    if (panel && !panel.classList.contains('show')) bootstrap.Collapse.getOrCreateInstance(panel).show();
+    setTimeout(() => { history.replaceState(null, '', '#s' + id); card.scrollIntoView({ block: 'center' }); }, 350);
+    return false;
+  };
 
   const loaded = Date.now();
   setInterval(() => {

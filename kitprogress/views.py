@@ -94,6 +94,9 @@ def board(request, institution_id):
         scored = [b for b in mine if not b.past]
         st.month_count = sum(1 for b in scored if (b.built_on.year, b.built_on.month) == (today.year, today.month))
         st.last_build = max(scored, key=lambda b: (b.built_on, b.id)) if scored else None
+        # 검사순: 마지막 검사(완성 체크)일. 한 번도 없으면 0 → 가장 오래된 쪽
+        st.check_day = st.last_build.built_on.toordinal() if st.last_build else 0
+        st.checked_today = bool(st.last_build and st.last_build.built_on == today)
         divisions.setdefault(st.division.division, []).append(st)
 
     _rank_progress(students, stages)
@@ -114,8 +117,11 @@ def board(request, institution_id):
             st.class_minutes = recent.get(name, default_minutes)
         groups.append({'name': name, 'students': members, 'dates': dates, 'today': today in dates})
     month_classes = ClassSession.objects.filter(institution=institution, date__year=today.year, date__month=today.month)
+    today_checks = RobotBuild.objects.filter(institution=institution, built_on=today, past=False).order_by(
+        'division', 'grade', 'class_name', 'student_name', 'created_at')
 
     return render(request, 'kitprogress/board.html', {
+        'today_checks': today_checks,
         'institution': institution,
         'groups': groups,
         'month_classes': month_classes,
