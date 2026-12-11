@@ -54,11 +54,11 @@ from .forms import MemberInfoForm
 
 from django.contrib.auth.views import LoginView
 
-STAY_LOGGED_IN_SECONDS = 7 * 24 * 3600
+STAY_LOGGED_IN_SECONDS = 10 * 365 * 24 * 3600  # 사실상 기간 제한 없음(브라우저는 쿠키를 최대 약 400일로 제한)
 
 
 class SessionLoginView(LoginView):
-    """'로그인 상태 유지'를 고른 경우만 7일 유지하고, 아니면 브라우저를 닫으면 로그아웃된다(학교 공용 컴퓨터 대비)."""
+    """'로그인 상태 유지'를 고른 경우만 오래 유지하고, 아니면 브라우저를 닫으면 로그아웃된다(학교 공용 컴퓨터 대비)."""
 
     def form_valid(self, form):
         response = super().form_valid(form)
