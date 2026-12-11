@@ -52,6 +52,23 @@ from django.urls import reverse
 from django.db import transaction
 from .forms import MemberInfoForm
 
+from django.contrib.auth.views import LoginView
+
+STAY_LOGGED_IN_SECONDS = 7 * 24 * 3600
+
+
+class SessionLoginView(LoginView):
+    """'로그인 상태 유지'를 고른 경우만 7일 유지하고, 아니면 브라우저를 닫으면 로그아웃된다(학교 공용 컴퓨터 대비)."""
+
+    def form_valid(self, form):
+        response = super().form_valid(form)
+        if self.request.POST.get('stay_logged_in'):
+            self.request.session.set_expiry(STAY_LOGGED_IN_SECONDS)
+        else:
+            self.request.session.set_expiry(0)
+        return response
+
+
 def kakao_login(request):
     client_id = settings.KAKAO_REST_API_KEY
     # 현재 접속 중인 도메인을 기반으로 리다이렉트 URI 생성
@@ -151,6 +168,7 @@ def kakao_callback(request):
                 return redirect("login")
             # 기존 사용자 로그인
             login(request, profile.user, backend='accounts.backends.CaseInsensitiveModelBackend')
+            request.session.set_expiry(0)  # 공용 컴퓨터 대비: 브라우저를 닫으면 로그아웃
 
             # 이전 로그인 시 동의 항목이 없어 닉네임을 못 받아온 계정도 이번 로그인에서 채워준다
             if nickname and not profile.kakao_name:
