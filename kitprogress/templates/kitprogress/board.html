@@ -7,6 +7,12 @@
   @media (min-width: 768px) { .row > .kp-col { width: 50%; } }
   @media (min-width: 992px) { .row > .kp-col { width: 33.3333%; } }
   @media (min-width: 1200px) { .row > .kp-col { width: calc(100% / var(--kp-cols, 5)); } }
+  /* 학교명·정렬·버튼 줄은 스크롤해도 위(상단 메뉴 아래)에 고정. 폭이 좁은 폰에서는 자리를 너무 차지해 고정하지 않는다 */
+  @media (min-width: 576px) {
+    .kp-head { position: sticky; top: var(--header-height, 70px); z-index: 1020; background: var(--bg-body, #f8fafc);
+               padding: .6rem 0; margin-bottom: .5rem !important; box-shadow: 0 6px 6px -6px rgba(15, 23, 42, .25); }
+    .kp-card, .kp-bar { scroll-margin-top: 170px; }
+  }
   .kp-card.kp-today { border-color: #dc3545; }
   .kp-card:target { border-color: #198754; box-shadow: 0 0 0 3px rgba(25,135,84,.18); }
   .kp-next { font-size: 1rem; font-weight: 700; min-width: 0; }
@@ -52,7 +58,7 @@
 {% endblock %}
 {% block content %}
 <div class="container mt-4">
-  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div class="kp-head d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
     <h4 class="mb-0"><i class="bi bi-list-check me-2"></i>{{ institution.name }} 진도</h4>
     <div class="kp-tools">
       {% if groups %}
