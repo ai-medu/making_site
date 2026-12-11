@@ -2,6 +2,11 @@
 {% block extra_css %}
 <style>
   .kp-card { border: 1px solid #e9ecef; border-radius: 12px; background: #fff; padding: .8rem .9rem; height: 100%; scroll-margin-top: 90px; word-break: keep-all; }
+  /* 카드 열 수: 큰 화면(1200px~)에서만 고른 값(기본 5열), 작은 화면은 자동 */
+  .row > .kp-col { width: 100%; }
+  @media (min-width: 768px) { .row > .kp-col { width: 50%; } }
+  @media (min-width: 992px) { .row > .kp-col { width: 33.3333%; } }
+  @media (min-width: 1200px) { .row > .kp-col { width: calc(100% / var(--kp-cols, 5)); } }
   .kp-card.kp-today { border-color: #dc3545; }
   .kp-card:target { border-color: #198754; box-shadow: 0 0 0 3px rgba(25,135,84,.18); }
   .kp-next { font-size: 1rem; font-weight: 700; min-width: 0; }
@@ -30,11 +35,12 @@
   .kp-tools { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
   .kp-tools > .btn, .kp-tools > .form-select { height: 40px; margin: 0; border-radius: 8px; font-size: .9rem; line-height: 1.2; white-space: nowrap; }
   .kp-tools > .btn { display: inline-flex; align-items: center; justify-content: center; padding: 0 .9rem !important; }
+  .kp-tools > .form-select.kp-colselect { width: 6.2rem; }
   .kp-tools > .form-select { width: 11.5rem; padding: 0 2.2rem 0 .8rem !important; font-weight: 600; border: 1px solid #adb5bd; }
   @media (max-width: 575.98px) {
     .kp-tools { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
     .kp-tools > .form-select { grid-column: 1 / -1; width: 100%; }
-    .kp-tools > .btn:last-child:nth-child(even) { grid-column: 1 / -1; }  /* 버튼이 홀수 개면 마지막은 한 줄 전체 */
+    .kp-tools > .btn:last-child:nth-child(odd) { grid-column: 1 / -1; }  /* 버튼이 홀수 개면 마지막은 한 줄 전체 */
   }
   .btn-orange { background: #fd7e14; border-color: #fd7e14; color: #fff; }
   .btn-orange:hover, .btn-orange:focus-visible { background: #e8590c; border-color: #e8590c; color: #fff; }
@@ -50,6 +56,12 @@
     <h4 class="mb-0"><i class="bi bi-list-check me-2"></i>{{ institution.name }} 진도</h4>
     <div class="kp-tools">
       {% if groups %}
+        <select class="form-select kp-colselect d-none d-xl-block" id="colSelect" aria-label="한 줄에 보이는 학생 수" autocomplete="off">
+          <option value="3">3열</option>
+          <option value="4">4열</option>
+          <option value="5" selected>5열</option>
+          <option value="6">6열</option>
+        </select>
         <select class="form-select" id="sortSelect" aria-label="학생 정렬" autocomplete="off">
           <option value="number">학년·반·번호순</option>
           <option value="name">이름순</option>
@@ -80,7 +92,7 @@
     <div class="collapse show" id="division{{ forloop.counter }}">
     <div class="row g-2">
       {% for st in g.students %}
-        <div class="col-12 col-md-6 col-lg-4 col-xl-3 kp-col" data-number="{{ forloop.counter }}" data-name="{{ st.name }}" data-progress="{{ st.progress_rank }}" data-nokit="{{ st.state|yesno:'0,1' }}" data-check="{{ st.check_day }}">
+        <div class="kp-col" data-number="{{ forloop.counter }}" data-name="{{ st.name }}" data-progress="{{ st.progress_rank }}" data-nokit="{{ st.state|yesno:'0,1' }}" data-check="{{ st.check_day }}">
           <div class="kp-card{% if st.checked_today %} kp-today{% endif %}" id="s{{ st.id }}">
             <div class="d-flex flex-wrap justify-content-between align-items-center gap-1">
               <div class="text-nowrap">
@@ -586,6 +598,20 @@ document.addEventListener('DOMContentLoaded', function () {
     this.querySelector('[data-role=division]').textContent = d.division;
     form.querySelectorAll('input[name=minutes]').forEach(r => r.checked = r.value === d.minutes);
   });
+  // 열 수: 고른 값은 기억해 둔다 (기본 5열)
+  const colSelect = document.getElementById('colSelect');
+  if (colSelect) {
+    const setCols = v => document.documentElement.style.setProperty('--kp-cols', v);
+    let cols = '';
+    try { cols = localStorage.getItem('kpCols'); } catch (e) {}
+    if ([...colSelect.options].some(o => o.value === cols)) colSelect.value = cols;
+    setCols(colSelect.value);
+    colSelect.addEventListener('change', () => {
+      try { localStorage.setItem('kpCols', colSelect.value); } catch (e) {}
+      setCols(colSelect.value);
+    });
+  }
+
   // 정렬: 부 안에서 카드 순서를 바꾸고, 고른 방식은 기억해 둔다
   const sortSelect = document.getElementById('sortSelect');
   if (sortSelect) {
