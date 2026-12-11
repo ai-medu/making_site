@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block extra_css %}
 <style>
-  .kp-card { border: 1px solid #e9ecef; border-radius: 12px; background: #fff; padding: .8rem .9rem; height: 100%; scroll-margin-top: 90px; word-break: keep-all; }
+  .kp-card { border: 2px solid #dee2e6; border-radius: 12px; background: #fff; padding: .8rem .9rem; height: 100%; scroll-margin-top: 90px; word-break: keep-all; }
   /* 카드 열 수: 큰 화면(1200px~)에서만 고른 값(기본 5열), 작은 화면은 자동 */
   .row > .kp-col { width: 100%; }
   @media (min-width: 768px) { .row > .kp-col { width: 50%; } }
@@ -13,7 +13,11 @@
                padding: .6rem 0; margin-bottom: .5rem !important; box-shadow: 0 6px 6px -6px rgba(15, 23, 42, .25); }
     .kp-card, .kp-bar { scroll-margin-top: 170px; }
   }
-  .kp-card.kp-today { border-color: #dc3545; }
+  /* 카드 외곽선: 완성 버튼 색(조립 시간)과 같게. 오늘 검사한 카드는 파랑 */
+  .kp-card:has(.kp-done.btn-success) { border-color: #198754; }
+  .kp-card:has(.kp-done.btn-orange) { border-color: #fd7e14; }
+  .kp-card:has(.kp-done.btn-danger) { border-color: #dc3545; }
+  .row .kp-card.kp-today { border-color: #0d6efd; }
   .kp-card:target { border-color: #198754; box-shadow: 0 0 0 3px rgba(25,135,84,.18); }
   .kp-next { font-size: 1rem; font-weight: 700; min-width: 0; }
   .kp-card .progress { height: 6px; }
