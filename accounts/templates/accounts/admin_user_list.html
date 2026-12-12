@@ -15,6 +15,9 @@
     border-radius: 999px;
   }
 
+  .user-type-filter .btn { min-width: 84px; font-weight: 600; }
+  .toolbar-actions .btn { min-width: 96px; height: 38px; }
+  .toolbar-group .form-control, .toolbar-group .form-select, .toolbar-group .input-group-text { height: 38px; }
   .toolbar-group {
     background: #f8fafc;
     border: 1px solid #e2e8f0;
@@ -43,21 +46,24 @@
               <span class="fw-semibold me-2"><i class="bi bi-person-badge me-1"></i>회원유형</span>
 
               <input type="radio" class="btn-check" name="user_type" id="filterTypeAll" value="" {% if not user_type %}checked{% endif %}>
-              <label class="btn btn-sm btn-outline-secondary" for="filterTypeAll">전체</label>
+              <label class="btn btn-sm btn-outline-secondary" for="filterTypeAll">전체({{ type_counts.all }})</label>
 
               {% for val,label in USER_TYPE_CHOICES %}
               <input type="radio" class="btn-check" name="user_type" id="filterType{{ forloop.counter }}" value="{{ val }}" {% if user_type == val %}checked{% endif %}>
-              <label class="btn btn-sm btn-outline-primary" for="filterType{{ forloop.counter }}">{{ label }}</label>
+              <label class="btn btn-sm btn-outline-primary" for="filterType{{ forloop.counter }}">{{ label }}({% for k,v in type_counts.items %}{% if k == val %}{{ v }}{% endif %}{% endfor %})</label>
               {% endfor %}
 
+              <input type="radio" class="btn-check" name="user_type" id="filterTypePending" value="pending" {% if user_type == 'pending' %}checked{% endif %}>
+              <label class="btn btn-sm btn-outline-warning" for="filterTypePending">대기({{ type_counts.pending }})</label>
+
               <input type="radio" class="btn-check" name="user_type" id="filterTypeAdmin" value="admin" {% if user_type == 'admin' %}checked{% endif %}>
-              <label class="btn btn-sm btn-outline-primary" for="filterTypeAdmin">관리자</label>
+              <label class="btn btn-sm btn-outline-primary" for="filterTypeAdmin">관리자({{ type_counts.admin }})</label>
             </div>
           </div>
 
           <div class="col-12 col-lg-4">
             <label for="searchQuery" class="form-label mb-1">이름 / 아이디 검색</label>
-            <div class="input-group input-group-sm">
+            <div class="input-group">
               <span class="input-group-text"><i class="bi bi-search"></i></span>
               <input id="searchQuery" type="text" name="q" value="{{ q }}" class="form-control" placeholder="이름 또는 아이디 입력">
             </div>
@@ -65,7 +71,7 @@
 
           <div class="col-12 col-lg-3">
             <label for="orderBy" class="form-label mb-1">정렬</label>
-            <select id="orderBy" name="order" class="form-select form-select-sm">
+            <select id="orderBy" name="order" class="form-select">
               <option value="-date_joined" {% if order == '-date_joined' %}selected{% endif %}>최근가입</option>
               <option value="date_joined" {% if order == 'date_joined' %}selected{% endif %}>오래된가입</option>
               <option value="username" {% if order == 'username' %}selected{% endif %}>아이디 오름차순</option>
@@ -75,7 +81,7 @@
             </select>
           </div>
 
-          <div class="col-12 col-lg-5 d-flex justify-content-lg-end gap-2 flex-wrap">
+          <div class="col-12 col-lg-5 d-flex justify-content-lg-end gap-2 flex-wrap toolbar-actions">
             <button type="submit" class="btn btn-sm btn-outline-secondary">
               <i class="bi bi-funnel me-1"></i>조회
             </button>
@@ -86,6 +92,15 @@
                     data-bs-toggle="modal"
                     data-bs-target="#bulkUserModal">
               <i class="bi bi-person-plus me-1"></i>회원추가
+            </button>
+
+            <button type="button"
+                    id="typeChangeOpenBtn"
+                    class="btn btn-sm btn-outline-primary"
+                    data-bs-toggle="modal"
+                    data-bs-target="#typeChangeModal"
+                    disabled>
+              <i class="bi bi-arrow-repeat me-1"></i>유형변경
             </button>
           </div>
         </div>
@@ -169,15 +184,6 @@
           선택된 회원 <strong id="selectedCount">0</strong>명
         </div>
         <div class="d-flex gap-2 flex-wrap">
-          <select id="bulkTypeSelect" class="form-select form-select-sm" style="min-width: 180px;">
-            <option value="">변경할 회원유형 선택</option>
-            {% for val,label in USER_TYPE_CHOICES %}
-            <option value="{{ val }}">{{ label }}</option>
-            {% endfor %}
-          </select>
-          <button type="button" id="bulkTypeUpdateBtn" class="btn btn-sm btn-outline-primary" disabled>
-            <i class="bi bi-arrow-repeat me-1"></i>선택 회원 유형 변경
-          </button>
           <button type="button" id="bulkDeleteBtn" class="btn btn-sm btn-outline-danger" disabled>
             <i class="bi bi-trash me-1"></i>선택 회원 삭제(탈퇴)
           </button>
@@ -357,6 +363,31 @@
   </div>
 </div>
 
+<!-- 회원 유형 변경 -->
+<div class="modal fade" id="typeChangeModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-sm">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title"><i class="bi bi-arrow-repeat me-2"></i>회원 유형 변경</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="닫기"></button>
+      </div>
+      <div class="modal-body">
+        <p class="small text-muted mb-2">선택된 회원 <strong id="typeChangeCount">0</strong>명의 유형을 변경합니다.</p>
+        <select id="bulkTypeSelect" class="form-select">
+          <option value="">변경할 회원유형 선택</option>
+          {% for val,label in USER_TYPE_CHOICES %}
+          <option value="{{ val }}">{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">취소</button>
+        <button type="button" id="bulkTypeUpdateBtn" class="btn btn-primary">변경</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <!-- 회원 프로필 보기 -->
 <div class="modal fade" id="profileModal" tabindex="-1" aria-labelledby="profileModalTitle" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
@@ -422,8 +453,13 @@ function syncSelectionUi() {
     selectedCountEl.textContent = selectedCount;
   }
 
-  if (bulkTypeUpdateBtn) {
-    bulkTypeUpdateBtn.disabled = selectedCount === 0;
+  const typeChangeOpenBtn = document.getElementById("typeChangeOpenBtn");
+  if (typeChangeOpenBtn) {
+    typeChangeOpenBtn.disabled = selectedCount === 0;
+  }
+  const typeChangeCount = document.getElementById("typeChangeCount");
+  if (typeChangeCount) {
+    typeChangeCount.textContent = selectedCount;
   }
 
   if (clearSelectionBtn) {

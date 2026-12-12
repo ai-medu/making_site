@@ -638,8 +638,18 @@ def admin_user_list(request):
             Q(last_name__icontains=q)
         )
 
+    # 필터 버튼에 보여줄 인원수 (검색어는 반영, 유형 필터는 제외)
+    pending_q = Q(is_active=False) & Q(profile__suspended_at__isnull=True)
+    count_base = queryset
+    type_counts = {'all': count_base.count(), 'admin': count_base.filter(is_staff=True).count(),
+                   'pending': count_base.filter(pending_q).count()}
+    for val, _label in Profile.ACTIVE_USER_TYPES:
+        type_counts[val] = count_base.filter(profile__user_type=val).count()
+
     if user_type == 'admin':          # 관리자 = staff 계정
         queryset = queryset.filter(is_staff=True)
+    elif user_type == 'pending':      # 대기 = 미승인(정지 아님)
+        queryset = queryset.filter(pending_q)
     elif user_type:
         queryset = queryset.filter(profile__user_type=user_type)
 
@@ -652,6 +662,7 @@ def admin_user_list(request):
         'user_type': user_type,
         'order': order,
         'USER_TYPE_CHOICES': Profile.ACTIVE_USER_TYPES,
+        'type_counts': type_counts,
     }
     return render(request, 'accounts/admin_user_list.html', context)
 
