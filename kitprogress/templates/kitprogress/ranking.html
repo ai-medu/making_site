@@ -1,5 +1,11 @@
 {% extends "base.html" %}
 {% block content %}
+<style>
+  .kp-medal { white-space: nowrap; }
+  .kp-medal-1 .bi { color: #f2b400; }   /* 금상 */
+  .kp-medal-2 .bi { color: #9aa5b1; }   /* 은상 */
+  .kp-medal-3 .bi { color: #c9772b; }   /* 동상 */
+</style>
 <div class="container mt-4" style="word-break: keep-all;">
   <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
     <h4 class="mb-0"><i class="bi bi-trophy me-2"></i>월간 순위</h4>
@@ -22,7 +28,7 @@
           <ul class="list-group list-group-flush">
             {% for item in board.items %}
               <li class="list-group-item d-flex justify-content-between align-items-center gap-2">
-                <span><b class="me-2">{{ item.rank }}위</b>{{ item.row.name }}
+                <span><b class="me-2 kp-medal kp-medal-{{ item.rank }}"><i class="bi bi-trophy-fill" aria-hidden="true"></i> {{ item.rank }}위</b>{{ item.row.name }}
                   <span class="d-block small text-muted">{% if not chosen %}{{ item.row.institution.name }} · {% endif %}{{ item.row.division }} · {{ item.row.grade }}-{{ item.row.class_name }}</span></span>
                 <span class="fw-semibold text-nowrap">{{ item.value }}<span class="small text-muted">{{ board.unit }}</span></span>
               </li>
@@ -30,6 +36,7 @@
               <li class="list-group-item text-muted small">아직 대상이 없습니다.</li>
             {% endfor %}
           </ul>
+          <div class="card-footer small text-muted bg-white"><i class="bi bi-info-circle me-1"></i>{{ board.rule }}</div>
         </div>
       </div>
     {% endfor %}

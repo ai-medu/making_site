@@ -535,13 +535,17 @@ def ranking(request):
     rows.sort(key=lambda r: (r['institution'].name, r['division'], -r['count'], r['name']))
 
     boards = [
-        {'title': '스피드 빌더', 'sub': '빠르게, 그리고 끝까지 집중', 'icon': 'bi-lightning-charge-fill', 'color': 'warning', 'unit': '점',
+        {'title': '스피드 빌더', 'sub': '빠르게, 그리고 끝까지 집중',
+         'rule': '이달 로봇 2개 이상 완성한 학생 중 (제작속도 점수 + 집중력) ÷ 2 가 높은 순', 'icon': 'bi-lightning-charge-fill', 'color': 'warning', 'unit': '점',
          'items': stats.top(rows, 'speedfocus', stats.MIN_BUILDS)},
-        {'title': '모범 엔지니어', 'sub': '바른 태도 + 부품 정리의 달인', 'icon': 'bi-person-gear', 'color': 'info', 'unit': '점',
+        {'title': '모범 엔지니어', 'sub': '바른 태도 + 부품 정리의 달인',
+         'rule': '이달 2개 이상 완성하고 태도·부품 관리 별점이 기록된 학생 중 두 별점 평균이 높은 순', 'icon': 'bi-person-gear', 'color': 'info', 'unit': '점',
          'items': stats.top(rows, 'manner', stats.MIN_BUILDS)},
-        {'title': '완벽 조립왕', 'sub': '조립이 가장 정확한 학생', 'icon': 'bi-gem', 'color': 'success', 'unit': '점',
+        {'title': '완벽 조립왕', 'sub': '조립이 가장 정확한 학생',
+         'rule': '이달 로봇 2개 이상 완성한 학생 중 정확도 평균이 높은 순', 'icon': 'bi-gem', 'color': 'success', 'unit': '점',
          'items': stats.top(rows, 'accuracy', stats.MIN_BUILDS)},
-        {'title': '튜닝 마스터', 'sub': '업그레이드를 가장 많이 한 학생', 'icon': 'bi-wrench-adjustable', 'color': 'primary', 'unit': '점',
+        {'title': '튜닝 마스터', 'sub': '업그레이드를 가장 많이 한 학생',
+         'rule': '이달 1개 이상 완성한 학생 중 업그레이드 별 합계가 많은 순', 'icon': 'bi-wrench-adjustable', 'color': 'primary', 'unit': '점',
          'items': stats.top(rows, 'upgrade')},
     ]
     return render(request, 'kitprogress/ranking.html', {
