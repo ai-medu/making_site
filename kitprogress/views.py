@@ -541,7 +541,7 @@ def ranking(request):
          'items': stats.top(rows, 'manner', stats.MIN_BUILDS)},
         {'title': '완벽 조립왕', 'sub': '조립이 가장 정확한 학생', 'icon': 'bi-gem', 'color': 'success', 'unit': '점',
          'items': stats.top(rows, 'accuracy', stats.MIN_BUILDS)},
-        {'title': '개조 연금술사', 'sub': '업그레이드를 가장 많이 한 학생', 'icon': 'bi-magic', 'color': 'primary', 'unit': '점',
+        {'title': '튜닝 마스터', 'sub': '업그레이드를 가장 많이 한 학생', 'icon': 'bi-wrench-adjustable', 'color': 'primary', 'unit': '점',
          'items': stats.top(rows, 'upgrade')},
     ]
     return render(request, 'kitprogress/ranking.html', {
