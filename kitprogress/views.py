@@ -535,7 +535,7 @@ def ranking(request):
     rows.sort(key=lambda r: (r['institution'].name, r['division'], -r['count'], r['name']))
 
     boards = [
-        {'title': '번개 메이커', 'sub': '빠르게, 그리고 끝까지 집중', 'icon': 'bi-lightning-charge-fill', 'color': 'warning', 'unit': '점',
+        {'title': '스피드 빌더', 'sub': '빠르게, 그리고 끝까지 집중', 'icon': 'bi-lightning-charge-fill', 'color': 'warning', 'unit': '점',
          'items': stats.top(rows, 'speedfocus', stats.MIN_BUILDS)},
         {'title': '모범 엔지니어', 'sub': '바른 태도 + 부품 정리의 달인', 'icon': 'bi-person-gear', 'color': 'info', 'unit': '점',
          'items': stats.top(rows, 'manner', stats.MIN_BUILDS)},
