@@ -640,18 +640,23 @@ def admin_user_list(request):
 
     # 필터 버튼에 보여줄 인원수 (검색어는 반영, 유형 필터는 제외)
     pending_q = Q(is_active=False) & Q(profile__suspended_at__isnull=True)
+    suspended_q = Q(profile__suspended_at__isnull=False)
+    active_q = Q(is_active=True)
     count_base = queryset
     type_counts = {'all': count_base.count(), 'admin': count_base.filter(is_staff=True).count(),
-                   'pending': count_base.filter(pending_q).count()}
+                   'pending': count_base.filter(pending_q).count(),
+                   'suspended': count_base.filter(suspended_q).count()}
     for val, _label in Profile.ACTIVE_USER_TYPES:
-        type_counts[val] = count_base.filter(profile__user_type=val).count()
+        type_counts[val] = count_base.filter(profile__user_type=val).filter(active_q).count()
 
     if user_type == 'admin':          # 관리자 = staff 계정
         queryset = queryset.filter(is_staff=True)
+    elif user_type == 'suspended':    # 정지 = 장기 미접속 등으로 정지된 회원
+        queryset = queryset.filter(suspended_q)
     elif user_type == 'pending':      # 대기 = 미승인(정지 아님)
         queryset = queryset.filter(pending_q)
     elif user_type:
-        queryset = queryset.filter(profile__user_type=user_type)
+        queryset = queryset.filter(profile__user_type=user_type).filter(active_q)
 
     paginator = Paginator(queryset, 20)
     page_obj = paginator.get_page(page)

@@ -53,6 +53,9 @@
               <label class="btn btn-sm btn-outline-primary" for="filterType{{ forloop.counter }}">{{ label }}({% for k,v in type_counts.items %}{% if k == val %}{{ v }}{% endif %}{% endfor %})</label>
               {% endfor %}
 
+              <input type="radio" class="btn-check" name="user_type" id="filterTypeSuspended" value="suspended" {% if user_type == 'suspended' %}checked{% endif %}>
+              <label class="btn btn-sm btn-outline-danger" for="filterTypeSuspended">정지({{ type_counts.suspended }})</label>
+
               <input type="radio" class="btn-check" name="user_type" id="filterTypePending" value="pending" {% if user_type == 'pending' %}checked{% endif %}>
               <label class="btn btn-sm btn-outline-warning" for="filterTypePending">대기({{ type_counts.pending }})</label>
 
