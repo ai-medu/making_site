@@ -535,18 +535,14 @@ def ranking(request):
     rows.sort(key=lambda r: (r['institution'].name, r['division'], -r['count'], r['name']))
 
     boards = [
-        {'title': '빨리 만드는 학생', 'icon': 'bi-lightning-charge-fill', 'color': 'warning', 'unit': '개/수업',
-         'items': stats.top(rows, 'rate', stats.MIN_BUILDS)},
-        {'title': '정확한 학생', 'icon': 'bi-bullseye', 'color': 'success', 'unit': '점',
+        {'title': '번개 메이커', 'sub': '빠르게, 그리고 끝까지 집중', 'icon': 'bi-lightning-charge-fill', 'color': 'warning', 'unit': '점',
+         'items': stats.top(rows, 'speedfocus', stats.MIN_BUILDS)},
+        {'title': '별빛 매너왕', 'sub': '바른 태도 + 부품 정리의 달인', 'icon': 'bi-stars', 'color': 'info', 'unit': '점',
+         'items': stats.top(rows, 'manner', stats.MIN_BUILDS)},
+        {'title': '백발백중 장인', 'sub': '조립이 가장 정확한 학생', 'icon': 'bi-bullseye', 'color': 'success', 'unit': '점',
          'items': stats.top(rows, 'accuracy', stats.MIN_BUILDS)},
-        {'title': '수업 태도 좋은 학생', 'icon': 'bi-emoji-smile-fill', 'color': 'info', 'unit': '점',
-         'items': stats.top(rows, 'attitude', stats.MIN_BUILDS)},
-        {'title': '부품 관리 잘하는 학생', 'icon': 'bi-box-seam-fill', 'color': 'secondary', 'unit': '점',
-         'items': stats.top(rows, 'parts_care', stats.MIN_BUILDS)},
-        {'title': '업그레이드 많이 한 학생', 'icon': 'bi-tools', 'color': 'primary', 'unit': '점',
+        {'title': '개조 연금술사', 'sub': '업그레이드를 가장 많이 한 학생', 'icon': 'bi-magic', 'color': 'primary', 'unit': '점',
          'items': stats.top(rows, 'upgrade')},
-        {'title': '집중력 좋은 학생', 'icon': 'bi-eye-fill', 'color': 'danger', 'unit': '점',
-         'items': stats.top(rows, 'focus', stats.MIN_BUILDS)},
     ]
     return render(request, 'kitprogress/ranking.html', {
         'institutions': institutions, 'chosen': chosen, 'month': month,

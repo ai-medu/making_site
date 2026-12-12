@@ -16,9 +16,9 @@
 
   <div class="row g-2 mb-4">
     {% for board in boards %}
-      <div class="col-12 col-md-6 col-xl-4">
+      <div class="col-12 col-md-6 col-xl-3">
         <div class="card h-100 shadow-sm">
-          <div class="card-header bg-{{ board.color }}-subtle fw-bold"><i class="bi {{ board.icon }} me-1"></i>{{ board.title }}</div>
+          <div class="card-header bg-{{ board.color }}-subtle fw-bold"><i class="bi {{ board.icon }} me-1"></i>{{ board.title }}<div class="small fw-normal text-muted">{{ board.sub }}</div></div>
           <ul class="list-group list-group-flush">
             {% for item in board.items %}
               <li class="list-group-item d-flex justify-content-between align-items-center gap-2">
@@ -59,7 +59,8 @@
     <li>제작속도: 완성 로봇 수 ÷ 수업 횟수. 업그레이드: 완성 체크 때 준 별 개수의 합.</li>
     <li>태도·부품 관리: 완성 체크 때 준 별점의 평균입니다 (별점이 없는 이전 기록은 계산에서 뺍니다).</li>
     <li>집중력: 정확도 60% + 제작속도 40%로 자동 계산합니다 (수업당 1개면 속도 80점, 1.25개 이상이면 100점).</li>
-    <li>제작속도·정확도·태도·부품 관리·집중력 순위는 그달 {{ min_builds }}개 이상 완성한 학생만 올라갑니다.</li>
+    <li><b>번개 메이커</b>: (제작속도 점수 + 집중력) ÷ 2 · <b>별빛 매너왕</b>: (태도 + 부품 관리) ÷ 2 · <b>백발백중 장인</b>: 정확도 평균 · <b>개조 연금술사</b>: 업그레이드 별 합계.</li>
+    <li>번개 메이커·별빛 매너왕·백발백중 장인 순위는 그달 {{ min_builds }}개 이상 완성한 학생만 올라갑니다.</li>
   </ul>
 </div>
 {% endblock %}

@@ -5,6 +5,7 @@
 - 결석으로 체크한 날은 그 학생의 수업 횟수에서 뺀다
 - 제작속도: 완성 로봇 수 ÷ 수업 횟수 (그달에 처음 시작한 학생은 시작한 날부터)
 - 태도·부품 관리: 그달 완성 기록의 별점 평균 (별점이 없는 이전 기록은 뺀다)
+- 번개 메이커 점수: (속도 점수 + 집중력) ÷ 2, 별빛 매너왕 점수: (태도 + 부품 관리) ÷ 2
 - 집중력: 정확도 60% + 속도 40% (속도는 수업 1회당 1개면 80점, 1.25개 이상이면 100점)
 """
 from collections import defaultdict
@@ -73,6 +74,9 @@ def monthly_stats(institution_ids, first, after):
         rate = count / max(len(days), 1)
         accuracy = sum(b.accuracy for b in items) / count
         speed_score = min(100, round(rate * 80))
+        attitude, parts_care = _avg(b.attitude for b in items), _avg(b.parts_care for b in items)
+        manner = round(sum(v for v in (attitude, parts_care) if v) / max(1, sum(1 for v in (attitude, parts_care) if v)), 1)
+        focus = round(accuracy / 5 * 60 + speed_score * 0.4)
         rows.append({
             'student_id': latest.student_id,
             'name': latest.student_name,
@@ -84,10 +88,12 @@ def monthly_stats(institution_ids, first, after):
             'class_days': len(days),
             'rate': round(rate, 2),
             'accuracy': round(accuracy, 1),
-            'attitude': _avg(b.attitude for b in items),
-            'parts_care': _avg(b.parts_care for b in items),
+            'attitude': attitude,
+            'parts_care': parts_care,
+            'manner': manner,
+            'speedfocus': round((speed_score + focus) / 2),
             'upgrade': sum(b.upgrade for b in items),
-            'focus': round(accuracy / 5 * 60 + speed_score * 0.4),
+            'focus': focus,
         })
     return rows
 
