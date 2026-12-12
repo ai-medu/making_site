@@ -537,9 +537,9 @@ def ranking(request):
     boards = [
         {'title': '번개 메이커', 'sub': '빠르게, 그리고 끝까지 집중', 'icon': 'bi-lightning-charge-fill', 'color': 'warning', 'unit': '점',
          'items': stats.top(rows, 'speedfocus', stats.MIN_BUILDS)},
-        {'title': '별빛 매너왕', 'sub': '바른 태도 + 부품 정리의 달인', 'icon': 'bi-stars', 'color': 'info', 'unit': '점',
+        {'title': '모범 엔지니어', 'sub': '바른 태도 + 부품 정리의 달인', 'icon': 'bi-person-gear', 'color': 'info', 'unit': '점',
          'items': stats.top(rows, 'manner', stats.MIN_BUILDS)},
-        {'title': '백발백중 장인', 'sub': '조립이 가장 정확한 학생', 'icon': 'bi-bullseye', 'color': 'success', 'unit': '점',
+        {'title': '완벽 조립왕', 'sub': '조립이 가장 정확한 학생', 'icon': 'bi-gem', 'color': 'success', 'unit': '점',
          'items': stats.top(rows, 'accuracy', stats.MIN_BUILDS)},
         {'title': '개조 연금술사', 'sub': '업그레이드를 가장 많이 한 학생', 'icon': 'bi-magic', 'color': 'primary', 'unit': '점',
          'items': stats.top(rows, 'upgrade')},
